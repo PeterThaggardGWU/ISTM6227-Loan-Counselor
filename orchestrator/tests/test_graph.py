@@ -19,7 +19,13 @@ from sample_profiles import TOWNHOUSE_MONTGOMERY  # noqa: E402
 @pytest.fixture(autouse=True)
 def stand_ins(monkeypatch):
     monkeypatch.setattr(config, "LENDER_MATCH_URL", "")
+    monkeypatch.setattr(config, "RISK_URL", "")
+    monkeypatch.setattr(config, "EXPLAINER_MODE", "template")
     monkeypatch.setattr(config, "ASSUMED_RATE_PCT", 6.5)
+    monkeypatch.setattr(config, "PROPERTY_TAX_RATE_PCT", 1.0)
+    monkeypatch.setattr(config, "INSURANCE_RATE_PCT", 0.5)
+    monkeypatch.setattr(config, "INSURANCE_RATE_CONDO_PCT", 0.15)
+    monkeypatch.setattr(config, "MI_RATE_PCT", None)          # rate-card estimate
 
 
 def start(profile=TOWNHOUSE_MONTGOMERY):
@@ -50,14 +56,14 @@ def test_down_payment_what_if_reruns_all_three_agents():
     assert "What changed since" in wi["report"]["markdown"]
 
 
-def test_credit_score_what_if_reruns_only_risk_and_carries_the_rest():
+def test_credit_score_what_if_reruns_risk_and_lender_match_and_carries_policy():
     graph, cfg, out = start()
     out = graph.invoke(Command(resume={"action": "what_if", "changes": {"borrower.credit_score": 640}}), cfg)
     base, wi = out["case"]["scenarios"]
-    assert wi["rerun"] == ["risk"]
-    assert wi["lender_match"] == base["lender_match"]           # carried over, not rerun
-    assert wi["policy"] == base["policy"]
-    assert wi["risk"]["tier"] == "moderate" and "credit score" in wi["risk"]["top_factors"]
+    assert wi["rerun"] == ["lender_match", "risk"]               # MI rate changes DTI
+    assert wi["policy"] == base["policy"]                       # carried over, not rerun
+    assert wi["derived"]["est_mortgage_insurance"] > base["derived"]["est_mortgage_insurance"]
+    assert wi["risk"]["tier"] == "moderate" and "Credit score" in wi["risk"]["top_factors"]
 
 
 def test_change_that_affects_no_model_reruns_only_the_explainer():
@@ -102,3 +108,23 @@ def test_critic_flags_decision_language_and_missing_disclaimer():
 
 def test_unknown_field_reruns_every_agent():
     assert agents_to_rerun(["purchase.something_new"]) == ["lender_match", "risk", "policy"]
+
+
+def test_report_shows_the_full_housing_payment_and_back_end_dti():
+    _, _, out = start()
+    d = out["case"]["scenarios"][0]["derived"]
+    assert d["est_property_tax"] and d["est_insurance"] and d["est_mortgage_insurance"] and d["hoa_monthly"] == 100
+    assert "rate-card estimate" in d["payment_sources"]["mortgage_insurance"]
+    assert d["dti_pct"] > d["front_end_dti_pct"]
+    md = out["case"]["scenarios"][0]["report"]["markdown"]
+    assert "Estimated monthly housing payment" in md and "for housing alone" in md and "is estimated" in md
+
+
+def test_risk_payload_matches_the_model_inputs():
+    from mrn_shared import BorrowerProfile, Scenario, derive
+    from navigator.agents.risk import payload
+    prof = BorrowerProfile.model_validate(copy.deepcopy(TOWNHOUSE_MONTGOMERY))
+    scen = Scenario(id=0, label="x", profile=prof, derived=derive(prof, config.assumptions()))
+    body = payload(scen)
+    assert body["property_type"] == "PU" and body["first_time_buyer"] == "Y" and body["state"] == "MD"
+    assert body["borrower_fico"] == 715 and body["dti"] == scen.derived.dti_pct and body["cltv"] == 85.0

@@ -14,6 +14,7 @@ class NavState(TypedDict, total=False):
     risk: Optional[dict]
     policy: Optional[dict]
     draft: Optional[dict]              # Explainer's current draft report
+    facts: Optional[dict]              # what the draft may say (agents/facts.py); the Critic checks against it
     critic: Optional[dict]             # {"passed": bool, "fixes": [...]}
     revisions: int
     reply: Optional[dict]              # the borrower's answer after a report

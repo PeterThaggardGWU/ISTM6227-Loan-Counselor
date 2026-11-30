@@ -23,9 +23,9 @@ Alekya Kowta
 | Folder | What it is | Status |
 |---|---|---|
 | [`lender_match/`](lender_match/README.md) | HMDA-trained lender-recommendation service and its MCP server, formerly **Loan Arranger** | Working |
-| [`orchestrator/`](orchestrator/README.md) | The Orchestrator loop (LangGraph), the shared case file, and the agents: Intake, Lender Match, Risk, Policy, Explainer, Critic | Skeleton with stand-in agents; calls the real Lender Match |
+| [`orchestrator/`](orchestrator/README.md) | The Orchestrator loop (LangGraph), the shared case file, and the agents: Intake, Lender Match, Risk, Policy, Explainer, Critic | Loop working; calls the real Lender Match and Risk services; other agents are stand-ins |
 | [`shared/`](shared/README.md) | The borrower-profile and case-file schema that every component uses | Draft v0.1 |
-| [`risk/`](risk/README.md) | Early-delinquency model for a new conventional loan, trained in the MRI project, behind an MCP server | Planned |
+| [`risk/`](risk/README.md) | Early-delinquency risk for a new conventional loan (model trained in the MRI project), as a service and MCP server | Working |
 | [`policy/`](policy/README.md) | Guideline sources for retrieval (RAG): the Selling Guide, Servicing Guide, Regulation B and HMDA rules | Sources only |
 | `docs/` | Proposal and design documents | — |
 
@@ -34,9 +34,11 @@ Alekya Kowta
 Each component that runs as its own program has its own virtual
 environment and its own `requirements.txt` inside its folder:
 
+- Python: 3.11 for `lender_match/` (its tested environment), 3.12 for the
+  Orchestrator and Risk.
 - `lender_match/.venv` holds PyTorch, LightGBM 4.6.0 and scikit-learn 1.8.0.
   The pickled models load reliably only with these exact versions.
-- `risk/.venv` will pin whatever versions the MRI model was trained with.
+- `risk/.venv` pins LightGBM 4.7.0, the version the MRI model was saved with.
 - `orchestrator/.venv` holds the agent framework and the LLM SDK, which
   every agent shares because they all run in the Orchestrator's process.
 
@@ -55,7 +57,9 @@ Then follow the README in each component's folder:
 
 1. [`lender_match/README.md`](lender_match/README.md) sets up its environment
    and starts the service on <http://localhost:8000>.
-2. [`orchestrator/README.md`](orchestrator/README.md) sets up the Orchestrator,
+2. [`risk/README.md`](risk/README.md) sets up the Risk service on
+   <http://localhost:8001>.
+3. [`orchestrator/README.md`](orchestrator/README.md) sets up the Orchestrator,
    runs a demo session in the terminal, and opens the graph in LangGraph Studio.
 
 ## Large files

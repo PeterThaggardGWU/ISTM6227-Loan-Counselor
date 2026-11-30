@@ -14,10 +14,10 @@ LLM calls are made yet:
 |---|---|---|---|
 | Intake | `navigator/agents/intake.py` | validates a structured profile; asks for missing fields | LLM interview producing the same profile |
 | Lender Match | `navigator/agents/lender_match.py` | **calls the real Lender Match service** when `LENDER_MATCH_URL` is set; stand-in otherwise | — |
-| Risk | `navigator/agents/risk.py` | placeholder rules | call the Risk service (origination-time model from MRI) |
+| Risk | `navigator/agents/risk.py` | **calls the real Risk service** (MRI's origination-time model) when `RISK_URL` is set; stand-in rules otherwise | — |
 | Policy | `navigator/agents/policy.py` | placeholder citations | retrieval (RAG) over `policy/sources/` |
-| Explainer | `navigator/agents/explainer.py` | template report | LLM report that answers the Critic's fixes |
-| Critic | `navigator/agents/critic.py` | rule checks (no approve/deny language, citations, disclaimer) | rules + LLM review |
+| Explainer | `navigator/agents/explainer.py`, `explainer_llm.py`, `facts.py`; prompt in `prompts/explainer.md` | **template** by default; with `EXPLAINER_MODE=llm`, Claude writes the narrative from the facts and code writes every table, signal and the disclaimer | baseline-vs-final prompt comparison on the personas |
+| Critic | `navigator/agents/critic.py` | rule checks: no approve/deny language, citations, disclaimer; for LLM text, every number must be in the facts and every [n] citation must exist. Fixes go back to the Explainer | LLM review of tone and steering |
 
 ## The graph
 
@@ -74,8 +74,8 @@ graph TD;
 
 ```bash
 cd orchestrator
-py -3.11 -m venv .venv
-source .venv/Scripts/activate      # Git Bash + Python 3.11: see the activate fix in lender_match/README.md
+py -3.12 -m venv .venv
+source .venv/Scripts/activate
 pip install -r requirements.in     # also installs ../shared and this package in editable mode
 cp .env.example .env               # then edit .env
 ```
@@ -83,15 +83,16 @@ cp .env.example .env               # then edit .env
 ## Run it
 
 ```bash
-python -m pytest                   # 9 tests, stand-in agents
+python -m pytest                   # 21 tests (one live test is skipped unless switched on)
 python scripts/demo.py             # one session in the terminal: baseline, a what-if, done
 python scripts/draw_graph.py       # writes docs/graph.mmd and docs/graph.png
 langgraph dev                      # opens LangGraph Studio in the browser
 ```
 
-For `demo.py` and Studio to use the real Lender Match, start it first in its
-own terminal (`cd lender_match && python main.py`) and set
-`LENDER_MATCH_URL=http://localhost:8000` in `.env`.
+For `demo.py` and Studio to use the real services, start each in its own
+terminal first (`cd lender_match && python main.py`, port 8000;
+`cd risk && python main.py`, port 8001) and set `LENDER_MATCH_URL` and
+`RISK_URL` in `.env`.
 
 In Studio, the graph pauses at `await_borrower` and shows the report. Resume it
 with a reply such as:
@@ -110,6 +111,43 @@ keeps run data on your machine.
 |---|---|
 | `ANTHROPIC_API_KEY` | for the LLM agents (not used by the stand-ins) |
 | `LENDER_MATCH_URL` | Lender Match service; empty = stand-in |
-| `ASSUMED_RATE_PCT` | **placeholder** rate for the payment and DTI estimate; replace with a current market rate |
+| `RISK_URL` | Risk service; empty = stand-in |
+| `ASSUMED_RATE_PCT` | interest rate for the payment estimate; no default (use the latest PMMS rate). Empty = no DTI |
+| `PROPERTY_TAX_RATE_PCT` | **fallback only** (default 1.0): property tax comes from the listing if the borrower has it, else the county or state average |
+| `INSURANCE_RATE_PCT`, `INSURANCE_RATE_CONDO_PCT` | **placeholder** insurance rates when the borrower has no quote (defaults 0.5 and 0.15) |
+| `MI_RATE_PCT` | unset = estimate mortgage insurance from LTV and credit score (rate card); set only to force a flat rate |
+
+DTI is the **back-end** ratio, as both models expect: other debts plus the full
+housing payment (principal and interest, property tax, insurance, mortgage
+insurance, HOA), over gross monthly income. The report shows where each part came
+from and how much of it is estimated.
+| `EXPLAINER_MODE` | `template` (default, no LLM calls) or `llm` |
+| `EXPLAINER_MODEL`, `EXPLAINER_MAX_TOKENS` | Claude model for the Explainer (default `claude-haiku-5-5`) and its output cap (1500) |
 | `MAX_ROUNDS`, `MAX_REVISIONS` | loop limits (defaults 6 and 3) |
 | `APPROVAL_GREEN`, `APPROVAL_YELLOW` | **placeholder** thresholds for the approval traffic light (defaults 0.80 and 0.60) |
+
+## The LLM Explainer
+
+With `EXPLAINER_MODE=llm`, each report is written in three layers:
+
+1. **Facts** (`navigator/agents/facts.py`): code collects everything the report may
+   say: the traffic-light signals, every payment part with its source, the risk
+   factors with a plain-language explanation of each, the lenders, numbered guideline
+   citations, what changed since the last scenario, and what-if ideas.
+2. **Narrative** (`navigator/agents/explainer_llm.py`): Claude writes the headline,
+   the two signal explanations, what changed, a note on estimates and next steps,
+   following `prompts/explainer.md`, as structured output. The system prompt is
+   marked for prompt caching. Token usage is saved on each report (`report.usage`).
+3. **Exact sections** (`navigator/agents/explainer.py`): code adds the numbers, the
+   lender table, the guideline texts and the disclaimer around Claude's text.
+
+The Critic then checks the draft. A rejected draft goes back to Claude with the fixes
+listed; after `MAX_REVISIONS` rejections, or if the API call fails, the template is
+used instead and `report.fallback_reason` says why.
+
+To try it live (spends API credit):
+
+```bash
+EXPLAINER_MODE=llm python scripts/demo.py
+RUN_LIVE_LLM=1 python -m pytest -k live -s     # one real call, prints the report and token usage
+```

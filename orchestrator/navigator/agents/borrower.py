@@ -56,7 +56,7 @@ def apply_what_if(state):
         if not changes:
             raise ValueError("A what-if needs at least one change.")
         profile = apply_changes(parent.profile, changes)
-        derived = derive(profile, config.ASSUMED_RATE_PCT)
+        derived = derive(profile, config.assumptions())
         if derived.cash_after_down_payment < 0:
             raise ValueError("The down payment is larger than the savings entered.")
     except (KeyError, ValueError, ValidationError) as e:
