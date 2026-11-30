@@ -1,3 +1,9 @@
+# Orchestrator: exact package versions (pip freeze), Python 3.12. Install from this folder:
+#   pip install -r requirements.txt
+# To change a dependency, edit requirements.in, reinstall, then refresh with pip freeze.
+# After freezing, change the two editable lines back to `-e ../shared` and `-e .`;
+# pip writes them as GitHub URLs pinned to a commit, which would install old code.
+
 annotated-types==0.8.0
 anthropic==2.14.0
 anyio==4.16.0
@@ -46,8 +52,8 @@ langgraph-sdk==0.4.14
 langsmith==0.16.3
 mcp==2.3.0
 mcp-types==2.3.0
--e git+https://github.com/PeterThaggardGWU/ISTM6227-Loan-Counselor.git@5ee75d005f0a7d451129ffb6f56c082cf745eca2#egg=mrn_orchestrator&subdirectory=orchestrator
--e git+https://github.com/PeterThaggardGWU/ISTM6227-Loan-Counselor.git@5ee75d005f0a7d451129ffb6f56c082cf745eca2#egg=mrn_shared&subdirectory=shared
+-e .
+-e ../shared
 opentelemetry-api==1.45.2
 opentelemetry-exporter-http-transport==0.66b2
 opentelemetry-exporter-otlp-common==0.66b2

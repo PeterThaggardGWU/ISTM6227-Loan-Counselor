@@ -46,21 +46,110 @@ The components talk to each other over MCP and HTTP, not Python imports, so
 separate environments cost nothing. `shared/` will be installed into each
 environment with `pip install -e ../shared`. Never commit a `.venv` folder.
 
-## Getting started
+## Try it out
+
+This gets the Orchestrator running on your machine in about 15 minutes. By
+default it needs **no API key and no other services**: agents that aren't
+connected use stand-ins, and every report says which ones those are.
+
+### What you need
+
+- **Git**, and on Windows **Git Bash** (comes with Git for Windows). The commands
+  below are for Git Bash; macOS/Linux differences are noted.
+- **Python 3.12** (and 3.11 only if you also want to run Lender Match). On
+  Windows, the python.org installer includes the `py` launcher used below; run
+  `py -0` to list the versions you have.
+
+### 1. Clone and set up the Orchestrator
 
 ```bash
 git clone https://github.com/PeterThaggardGWU/ISTM6227-Loan-Counselor.git
-cd ISTM6227-Loan-Counselor
+cd ISTM6227-Loan-Counselor/orchestrator
+
+py -3.12 -m venv .venv               # macOS/Linux: python3.12 -m venv .venv
+source .venv/Scripts/activate        # macOS/Linux: source .venv/bin/activate
+python --version                     # should say Python 3.12.x
+pip install -r requirements.txt      # also installs ../shared and the Orchestrator in editable mode
+cp .env.example .env
 ```
 
-Then follow the README in each component's folder:
+Run `pip install` from inside `orchestrator/`: two lines in `requirements.txt`
+point to `../shared` and `.`.
 
-1. [`lender_match/README.md`](lender_match/README.md) sets up its environment
-   and starts the service on <http://localhost:8000>.
-2. [`risk/README.md`](risk/README.md) sets up the Risk service on
-   <http://localhost:8001>.
-3. [`orchestrator/README.md`](orchestrator/README.md) sets up the Orchestrator,
-   runs a demo session in the terminal, and opens the graph in LangGraph Studio.
+### 2. Run it
+
+From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
+
+| To do this | Run |
+|---|---|
+| Run the tests (no API calls) | `python -m pytest` |
+| Run a full session in the terminal: a baseline report, a what-if (20% down, car loan paid off), then stop | `python scripts/demo.py` |
+| Open the graph in LangGraph Studio and step through it (needs a free LangSmith account) | `langgraph dev` |
+| Draw the graph as a picture (`docs/graph.png`) | `python scripts/draw_graph.py` |
+
+In Studio, the graph pauses at `await_borrower` with the report. Resume it with
+a reply such as
+`{"action": "what_if", "changes": {"purchase.down_payment": 90000, "finances.remove_debt": "car loan"}}`
+or `{"action": "done"}`.
+
+### 3. Optional: let Claude write the report
+
+This spends API credit, billed to the Claude Console organization that issued the key.
+
+1. Create an API key in your Claude Console (platform.claude.com → Settings →
+   API keys) and put it in `orchestrator/.env` as `ANTHROPIC_API_KEY=...`.
+   `.env` is never committed; don't paste keys anywhere else.
+2. Run:
+
+| To do this | Run |
+|---|---|
+| A full session with Claude writing the report | `EXPLAINER_MODE=llm python scripts/demo.py` |
+| One real Claude call, checked by the Critic; prints the report and token usage | `RUN_LIVE_LLM=1 python -m pytest -k live -s` |
+
+The default model is `claude-haiku-5-5`; add `EXPLAINER_MODEL=claude-opus-5-5`
+in front of either command for a stronger (more expensive) one. In PowerShell,
+set variables first instead: `$env:EXPLAINER_MODE="llm"; python scripts/demo.py`.
+
+### 4. Optional: use the real Lender Match and Risk services
+
+Each runs in its own terminal window, with its own virtual environment.
+
+**Lender Match** (Python 3.11, port 8000):
+
+```bash
+cd ISTM6227-Loan-Counselor/lender_match
+py -3.11 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt     # macOS/Linux: .venv/bin/python
+.venv/Scripts/python main.py
+```
+
+**Risk** (Python 3.12, port 8001):
+
+```bash
+cd ISTM6227-Loan-Counselor/risk
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.in
+.venv/Scripts/python main.py
+```
+
+Leave both windows running. `orchestrator/.env` already points to them
+(`LENDER_MATCH_URL=http://localhost:8000`, `RISK_URL=http://localhost:8001`), so
+the next `python scripts/demo.py` uses the real models. Check each service at
+<http://localhost:8000/health> and <http://localhost:8001/health>.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python --version` shows the wrong version | Create the venv with `py -3.12` (or `py -3.11` for Lender Match), not plain `python` |
+| In Git Bash, the Lender Match venv's Python is only found inside `lender_match/` | A Python 3.11 bug in the Git Bash activate script. Call `.venv/Scripts/python` directly, as above, or see the fix in `lender_match/README.md` |
+| Windows: "DLL load failed … An Application Control policy has blocked this file" | Windows security (e.g. Smart App Control) is blocking a newly downloaded package file. Check Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational to see what blocked it |
+| The report says "stand-in" for Lender Match or Risk | That service isn't running or its URL isn't set in `.env`; see step 4 |
+| `generated_by=template` with a `fallback_reason` | The Claude call failed; the reason says why (missing key, model name, API error) |
+
+Each component's own README has more detail:
+[`orchestrator/`](orchestrator/README.md), [`lender_match/`](lender_match/README.md),
+[`risk/`](risk/README.md), [`shared/`](shared/README.md).
 
 ## Large files
 

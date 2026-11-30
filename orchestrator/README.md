@@ -72,11 +72,14 @@ graph TD;
 
 ## Setup (Windows, Git Bash)
 
+The step-by-step version, including the optional services, is in the root
+README under **Try it out**.
+
 ```bash
 cd orchestrator
 py -3.12 -m venv .venv
 source .venv/Scripts/activate
-pip install -r requirements.in     # also installs ../shared and this package in editable mode
+pip install -r requirements.txt    # pinned versions; also installs ../shared and this package (editable)
 cp .env.example .env               # then edit .env
 ```
 
