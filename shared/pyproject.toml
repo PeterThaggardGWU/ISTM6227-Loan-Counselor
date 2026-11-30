@@ -11,3 +11,6 @@ dependencies = ["pydantic>=2.7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mrn_shared = ["data/*.csv"]

@@ -10,6 +10,7 @@ TOWNHOUSE_MONTGOMERY = {
                                    {"name": "student loan", "monthly_payment": 250}]},
     "purchase": {"target_state": "MD", "target_county_fips": "24031",
                  "target_county_name": "Montgomery County", "property_type": "townhouse",
+                 "hoa_monthly": 100,
                  "purchase_price": 450000, "down_payment": 67500},
 }
 

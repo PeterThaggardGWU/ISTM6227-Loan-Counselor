@@ -17,7 +17,7 @@ from typing import Optional
 
 from mrn_shared import Citation, Scenario, Signal
 
-from .facts import odds
+from .facts import PAYMENT_PARTS, odds
 from .signals import SignalResult
 
 DISCLAIMER = ("_This is an estimate to help you prepare. It is not a lending decision: "
@@ -37,7 +37,14 @@ CHANGE_LABELS = {
     "finances.remove_debt": "Paid off", "finances.savings": "Savings",
     "borrower.credit_score": "Credit score", "borrower.num_borrowers": "Number of borrowers",
     "borrower.first_time_buyer": "First-time buyer",
+    "purchase.hoa_monthly": "HOA dues (monthly)", "purchase.second_loan_amount": "Second loan",
+    "purchase.annual_property_tax": "Property tax (yearly)", "purchase.annual_insurance": "Insurance (yearly)",
 }
+
+
+def _numbered(facts: dict, prefix: str) -> list[str]:
+    """Keys like risk_warning_1, risk_warning_2 ... in order."""
+    return sorted((k for k in facts if k.startswith(prefix)), key=lambda k: int(k.rsplit("_", 1)[1]))
 
 
 def signal_label(sig: Signal) -> str:
@@ -60,6 +67,9 @@ def template_narrative(facts: dict) -> list[str]:
     out = []
     if "risk_factors" in facts:
         out.append(f"The main factors behind the payment-risk estimate are: {facts['risk_factors']}.")
+        out += [f"- {facts[k]}" for k in _numbered(facts, "risk_suggestion_")]
+        if "risk_market_factor" in facts:
+            out.append(f"- Market conditions: {facts['risk_market_factor']}")
     if "previous_scenario" in facts:
         out += ["", f"### What changed since \"{facts['previous_scenario']}\""]
         out += [f"- {CHANGE_LABELS.get(k.removeprefix('change:'), k.removeprefix('change:'))}: {v}"
@@ -70,6 +80,9 @@ def template_narrative(facts: dict) -> list[str]:
             out.append(f"- Risk tier: {facts['previous_risk_tier']} → {facts.get('risk_tier', 'not assessed')}")
         if "previous_dti" in facts and "dti" in facts:
             out.append(f"- Estimated debt-to-income: {facts['previous_dti']} → {facts['dti']}")
+        if "previous_housing_payment" in facts and "housing_payment" in facts:
+            out.append(f"- Estimated monthly housing payment: {facts['previous_housing_payment']} → "
+                       f"{facts['housing_payment']}")
         out.append(f"- Loan-to-value: {facts['previous_ltv']} → {facts['ltv']}")
     return out
 
@@ -83,9 +96,20 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
     lines += ["", "### Your numbers",
               f"- Loan amount {facts['loan_amount']}; down payment {facts['down_payment_pct']} ({facts['down_payment']})",
               f"- Loan-to-value {facts['ltv']}"]
+    if "cltv" in facts:
+        lines.append(f"- Combined loan-to-value with the {facts['second_loan']} second loan: {facts['cltv']}")
+    if "housing_payment" in facts:
+        lines.append(f"- Estimated monthly housing payment {facts['housing_payment']}:")
+        lines += [f"    - {facts[k]}" for k, *_ in PAYMENT_PARTS if k in facts]
+        if "payment_not_included" in facts:
+            lines.append(f"    - Not included (no assumption set): {facts['payment_not_included']}")
+        if "payment_estimated_part" in facts:
+            lines.append(f"    - {facts['payment_estimated_part']} of this is estimated. Your own figures "
+                         "(the listing's property tax, an insurance quote) would make it more precise.")
     if "dti" in facts:
-        lines.append(f"- Estimated debt-to-income {facts['dti']} (principal and interest at an assumed "
-                     f"{facts['assumed_rate']} rate; taxes, insurance and HOA not included yet)")
+        lines.append(f"- Debt-to-income {facts['dti']}: the new payment plus your other debts, against "
+                     f"gross income ({facts['dti_housing_only']} for housing alone)")
+    lines += [f"- _{facts[k]}_" for k in _numbered(facts, "note_")]
     lines.append(f"- Cash left after the down payment: {facts['cash_after_down_payment']}")
     if scen.derived.cash_after_down_payment <= 0:
         lines.append("- **Note:** this leaves nothing for closing costs or cash reserves, which lenders usually expect.")
@@ -98,6 +122,10 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
         lines += ["", f"_{LENDER_ORDER_NOTE}_"]
         if lm.note:
             lines.append(f"_{lm.note}_")
+
+    warnings = _numbered(facts, "risk_warning_")
+    if warnings:
+        lines += ["", "### About these estimates", *[f"- {facts[k]}" for k in warnings]]
 
     if citations:
         lines += ["", "### Guidelines that apply"]

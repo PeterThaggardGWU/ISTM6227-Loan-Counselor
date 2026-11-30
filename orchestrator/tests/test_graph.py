@@ -1,4 +1,7 @@
 """End-to-end loop with stand-in specialists and the LLM off."""
+import copy
+
+from navigator import config
 from navigator.core.routing import agents_to_rerun
 
 
@@ -24,13 +27,13 @@ def test_down_payment_what_if_reruns_all_three_agents(session):
     assert "What changed since" in wi["report"]["markdown"]
 
 
-def test_credit_score_what_if_reruns_only_risk_and_carries_the_rest(session):
+def test_credit_score_what_if_reruns_risk_and_lender_match_and_carries_policy(session):
     s = session().resume({"action": "what_if", "changes": {"borrower.credit_score": 640}})
     base, wi = s.scenarios
-    assert wi["rerun"] == ["risk"]
-    assert wi["lender_match"] == base["lender_match"]
-    assert wi["policy"] == base["policy"]
-    assert wi["risk"]["tier"] == "moderate" and "credit score" in wi["risk"]["top_factors"]
+    assert wi["rerun"] == ["lender_match", "risk"]               # MI rate changes DTI
+    assert wi["policy"] == base["policy"]                       # carried over, not rerun
+    assert wi["derived"]["est_mortgage_insurance"] > base["derived"]["est_mortgage_insurance"]
+    assert wi["risk"]["tier"] == "moderate" and "Credit score" in wi["risk"]["top_factors"]
 
 
 def test_change_that_affects_no_model_reruns_only_the_explainer(session):
@@ -57,3 +60,24 @@ def test_give_up_still_ends_with_a_plan(session):
 
 def test_unknown_field_reruns_every_agent():
     assert agents_to_rerun(["purchase.something_new"]) == ["lender_match", "risk", "policy"]
+
+
+def test_report_shows_the_full_housing_payment_and_back_end_dti(session):
+    s = session()
+    d = s.scenarios[0]["derived"]
+    assert d["est_property_tax"] and d["est_insurance"] and d["est_mortgage_insurance"] and d["hoa_monthly"] == 100
+    assert "rate-card estimate" in d["payment_sources"]["mortgage_insurance"]
+    assert d["dti_pct"] > d["front_end_dti_pct"]
+    md = s.scenarios[0]["report"]["markdown"]
+    assert "Estimated monthly housing payment" in md and "for housing alone" in md and "is estimated" in md
+
+
+def test_risk_payload_matches_the_model_inputs():
+    from mrn_shared import BorrowerProfile, Scenario, derive
+    from navigator.agents.risk import payload
+    from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD
+    prof = BorrowerProfile.model_validate(copy.deepcopy(TOWNHOUSE_MONTGOMERY_PUD))
+    scen = Scenario(id=0, label="x", profile=prof, derived=derive(prof, config.assumptions()))
+    body = payload(scen)
+    assert body["property_type"] == "PU" and body["first_time_buyer"] == "Y" and body["state"] == "MD"
+    assert body["borrower_fico"] == 715 and body["dti"] == scen.derived.dti_pct and body["cltv"] == 85.0

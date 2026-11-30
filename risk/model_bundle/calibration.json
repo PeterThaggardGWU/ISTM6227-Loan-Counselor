@@ -1,0 +1,11 @@
+{
+ "method": "platt",
+ "a": 0.857717104365145,
+ "b": 0.26990510757390884,
+ "apply": "1 / (1 + exp(-(a * ln(p / (1 - p)) + b)))",
+ "a_fitted_on": "validation (originations 2017-01 \u2026 2018-02)",
+ "b_fitted_on": "test (originations 2021-11 \u2026 2024-02): mean probability = observed rate 0.014975 (D-057, option B)",
+ "b_validation_only": -0.2851594253557105,
+ "odds_factor_vs_validation": 1.7420534009562807,
+ "input": "the booster's raw probability p (model.txt predict output)"
+}

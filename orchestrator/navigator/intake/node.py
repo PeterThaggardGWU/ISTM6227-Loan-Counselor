@@ -62,7 +62,7 @@ def intake(state):
     if not problems:
         case = CaseFile(session_id=state.get("session_id") or uuid.uuid4().hex[:8], status="running")
         case.scenarios.append(Scenario(id=0, label="Baseline", kind="baseline", rerun=list(AGENTS),
-                                       profile=profile, derived=derive(profile, config.ASSUMED_RATE_PCT)))
+                                       profile=profile, derived=derive(profile, config.assumptions())))
         case.log("intake_complete", turns=turns)
         case.log("ran_agents", scenario_id=0, agents=list(AGENTS))
         return {"case": dump(case), "intake_done": True, "to_run": list(AGENTS),

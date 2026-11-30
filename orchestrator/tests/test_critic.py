@@ -34,6 +34,16 @@ def test_numbers_not_in_the_facts_are_flagged():
     assert any("400000" in f for f in fixes)
 
 
+def test_only_whole_number_rounding_is_allowed():
+    assert review(report(GOOD.replace("$382,500", "$382,500.40")), []) == []
+    assert review(report(GOOD.replace("$382,500", "$382,000")), [])     # 0.13% off: still flagged
+
+
+def test_guideline_numbers_must_exist():
+    fixes = review(report(GOOD + "\nSee guideline 3."), [])
+    assert any("Guideline number(s) [3]" in f for f in fixes)
+
+
 def test_missing_disclaimer_and_wrong_signal_line_are_flagged():
     fixes = review(report(GOOD.replace(DISCLAIMER, "").replace("approved?** GREEN", "approved?** RED")), [])
     assert any("disclaimer" in f for f in fixes) and any("must show GREEN" in f for f in fixes)

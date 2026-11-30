@@ -1,0 +1,531 @@
+{
+ "note": "Values for scoring a borrower today. In training, a loan originated in month o saw PMMS(o), unemployment(o - 2) and HPI(o - 5); these are the most recent published values of each series.",
+ "pmms30": {
+  "value": 7.34,
+  "as_of_month": "2026-10"
+ },
+ "unemployment_by_state": {
+  "AK": {
+   "unemp_rate": 4.3,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "AL": {
+   "unemp_rate": 3.4,
+   "unemp_chg_12m": 0.6,
+   "as_of_month": "2026-08"
+  },
+  "AR": {
+   "unemp_rate": 3.9,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "AZ": {
+   "unemp_rate": 4.9,
+   "unemp_chg_12m": 0.5,
+   "as_of_month": "2026-08"
+  },
+  "CA": {
+   "unemp_rate": 5.1,
+   "unemp_chg_12m": -0.4,
+   "as_of_month": "2026-08"
+  },
+  "CO": {
+   "unemp_rate": 4.0,
+   "unemp_chg_12m": 0.1,
+   "as_of_month": "2026-08"
+  },
+  "CT": {
+   "unemp_rate": 5.1,
+   "unemp_chg_12m": 1.0,
+   "as_of_month": "2026-08"
+  },
+  "DC": {
+   "unemp_rate": 5.7,
+   "unemp_chg_12m": -0.8,
+   "as_of_month": "2026-08"
+  },
+  "DE": {
+   "unemp_rate": 4.7,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "FL": {
+   "unemp_rate": 4.5,
+   "unemp_chg_12m": 0.5,
+   "as_of_month": "2026-08"
+  },
+  "GA": {
+   "unemp_rate": 3.2,
+   "unemp_chg_12m": -0.2,
+   "as_of_month": "2026-08"
+  },
+  "HI": {
+   "unemp_rate": 2.7,
+   "unemp_chg_12m": 0.6,
+   "as_of_month": "2026-08"
+  },
+  "IA": {
+   "unemp_rate": 3.2,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "ID": {
+   "unemp_rate": 3.6,
+   "unemp_chg_12m": 0.0,
+   "as_of_month": "2026-08"
+  },
+  "IL": {
+   "unemp_rate": 4.7,
+   "unemp_chg_12m": 0.4,
+   "as_of_month": "2026-08"
+  },
+  "IN": {
+   "unemp_rate": 3.3,
+   "unemp_chg_12m": -0.4,
+   "as_of_month": "2026-08"
+  },
+  "KS": {
+   "unemp_rate": 3.8,
+   "unemp_chg_12m": 0.1,
+   "as_of_month": "2026-08"
+  },
+  "KY": {
+   "unemp_rate": 4.7,
+   "unemp_chg_12m": 0.2,
+   "as_of_month": "2026-08"
+  },
+  "LA": {
+   "unemp_rate": 4.2,
+   "unemp_chg_12m": 0.0,
+   "as_of_month": "2026-08"
+  },
+  "MA": {
+   "unemp_rate": 4.3,
+   "unemp_chg_12m": -0.2,
+   "as_of_month": "2026-08"
+  },
+  "MD": {
+   "unemp_rate": 4.1,
+   "unemp_chg_12m": -0.2,
+   "as_of_month": "2026-08"
+  },
+  "ME": {
+   "unemp_rate": 3.2,
+   "unemp_chg_12m": -0.1,
+   "as_of_month": "2026-08"
+  },
+  "MI": {
+   "unemp_rate": 5.0,
+   "unemp_chg_12m": 0.1,
+   "as_of_month": "2026-08"
+  },
+  "MN": {
+   "unemp_rate": 4.4,
+   "unemp_chg_12m": 0.5,
+   "as_of_month": "2026-08"
+  },
+  "MO": {
+   "unemp_rate": 3.5,
+   "unemp_chg_12m": -0.5,
+   "as_of_month": "2026-08"
+  },
+  "MS": {
+   "unemp_rate": 3.4,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "MT": {
+   "unemp_rate": 3.2,
+   "unemp_chg_12m": -0.2,
+   "as_of_month": "2026-08"
+  },
+  "NC": {
+   "unemp_rate": 3.5,
+   "unemp_chg_12m": -0.4,
+   "as_of_month": "2026-08"
+  },
+  "ND": {
+   "unemp_rate": 2.2,
+   "unemp_chg_12m": -0.4,
+   "as_of_month": "2026-08"
+  },
+  "NE": {
+   "unemp_rate": 2.9,
+   "unemp_chg_12m": 0.0,
+   "as_of_month": "2026-08"
+  },
+  "NH": {
+   "unemp_rate": 2.8,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "NJ": {
+   "unemp_rate": 4.3,
+   "unemp_chg_12m": -1.2,
+   "as_of_month": "2026-08"
+  },
+  "NM": {
+   "unemp_rate": 4.7,
+   "unemp_chg_12m": 0.6,
+   "as_of_month": "2026-08"
+  },
+  "NV": {
+   "unemp_rate": 4.8,
+   "unemp_chg_12m": -0.4,
+   "as_of_month": "2026-08"
+  },
+  "NY": {
+   "unemp_rate": 4.3,
+   "unemp_chg_12m": -0.2,
+   "as_of_month": "2026-08"
+  },
+  "OH": {
+   "unemp_rate": 3.3,
+   "unemp_chg_12m": -1.1,
+   "as_of_month": "2026-08"
+  },
+  "OK": {
+   "unemp_rate": 4.3,
+   "unemp_chg_12m": 0.9,
+   "as_of_month": "2026-08"
+  },
+  "OR": {
+   "unemp_rate": 5.1,
+   "unemp_chg_12m": -0.2,
+   "as_of_month": "2026-08"
+  },
+  "PA": {
+   "unemp_rate": 3.7,
+   "unemp_chg_12m": -0.7,
+   "as_of_month": "2026-08"
+  },
+  "PR": {
+   "unemp_rate": 6.1,
+   "unemp_chg_12m": 0.4,
+   "as_of_month": "2026-08"
+  },
+  "RI": {
+   "unemp_rate": 3.7,
+   "unemp_chg_12m": -0.6,
+   "as_of_month": "2026-08"
+  },
+  "SC": {
+   "unemp_rate": 4.1,
+   "unemp_chg_12m": -0.5,
+   "as_of_month": "2026-08"
+  },
+  "SD": {
+   "unemp_rate": 2.0,
+   "unemp_chg_12m": -0.1,
+   "as_of_month": "2026-08"
+  },
+  "TN": {
+   "unemp_rate": 3.4,
+   "unemp_chg_12m": -0.1,
+   "as_of_month": "2026-08"
+  },
+  "TX": {
+   "unemp_rate": 4.4,
+   "unemp_chg_12m": 0.2,
+   "as_of_month": "2026-08"
+  },
+  "UT": {
+   "unemp_rate": 3.5,
+   "unemp_chg_12m": -0.1,
+   "as_of_month": "2026-08"
+  },
+  "VA": {
+   "unemp_rate": 3.6,
+   "unemp_chg_12m": 0.3,
+   "as_of_month": "2026-08"
+  },
+  "VT": {
+   "unemp_rate": 2.6,
+   "unemp_chg_12m": 0.0,
+   "as_of_month": "2026-08"
+  },
+  "WA": {
+   "unemp_rate": 4.9,
+   "unemp_chg_12m": 0.3,
+   "as_of_month": "2026-08"
+  },
+  "WI": {
+   "unemp_rate": 3.2,
+   "unemp_chg_12m": 0.1,
+   "as_of_month": "2026-08"
+  },
+  "WV": {
+   "unemp_rate": 4.0,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  },
+  "WY": {
+   "unemp_rate": 3.0,
+   "unemp_chg_12m": -0.3,
+   "as_of_month": "2026-08"
+  }
+ },
+ "hpi_by_state": {
+  "AK": {
+   "hpi_chg_12m": 0.039027,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "AL": {
+   "hpi_chg_12m": 0.037104,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "AR": {
+   "hpi_chg_12m": 0.031512,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "AZ": {
+   "hpi_chg_12m": 0.009345,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "CA": {
+   "hpi_chg_12m": 0.009004,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "CO": {
+   "hpi_chg_12m": 0.002032,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "CT": {
+   "hpi_chg_12m": 0.056747,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "DC": {
+   "hpi_chg_12m": -0.005949,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "DE": {
+   "hpi_chg_12m": 0.039973,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "FL": {
+   "hpi_chg_12m": 0.014012,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "GA": {
+   "hpi_chg_12m": 0.01929,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "HI": {
+   "hpi_chg_12m": 0.086998,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "IA": {
+   "hpi_chg_12m": 0.03225,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "ID": {
+   "hpi_chg_12m": 0.029531,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "IL": {
+   "hpi_chg_12m": 0.05988,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "IN": {
+   "hpi_chg_12m": 0.045775,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "KS": {
+   "hpi_chg_12m": 0.03787,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "KY": {
+   "hpi_chg_12m": 0.047422,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "LA": {
+   "hpi_chg_12m": 0.028739,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MA": {
+   "hpi_chg_12m": 0.031747,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MD": {
+   "hpi_chg_12m": 0.022397,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "ME": {
+   "hpi_chg_12m": 0.032443,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MI": {
+   "hpi_chg_12m": 0.045996,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MN": {
+   "hpi_chg_12m": 0.029656,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MO": {
+   "hpi_chg_12m": 0.036498,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MS": {
+   "hpi_chg_12m": 0.037116,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "MT": {
+   "hpi_chg_12m": 0.027368,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NC": {
+   "hpi_chg_12m": 0.023928,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "ND": {
+   "hpi_chg_12m": 0.046743,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NE": {
+   "hpi_chg_12m": 0.03196,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NH": {
+   "hpi_chg_12m": 0.039458,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NJ": {
+   "hpi_chg_12m": 0.054467,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NM": {
+   "hpi_chg_12m": 0.020831,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NV": {
+   "hpi_chg_12m": 0.024532,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "NY": {
+   "hpi_chg_12m": 0.053087,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "OH": {
+   "hpi_chg_12m": 0.04296,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "OK": {
+   "hpi_chg_12m": 0.027915,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "OR": {
+   "hpi_chg_12m": 0.016506,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "PA": {
+   "hpi_chg_12m": 0.046547,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "PR": {
+   "hpi_chg_12m": 0.009434,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "RI": {
+   "hpi_chg_12m": 0.05021,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "SC": {
+   "hpi_chg_12m": 0.038168,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "SD": {
+   "hpi_chg_12m": 0.022031,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "TN": {
+   "hpi_chg_12m": 0.025948,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "TX": {
+   "hpi_chg_12m": 0.015695,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "UT": {
+   "hpi_chg_12m": 0.025808,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "VA": {
+   "hpi_chg_12m": 0.037546,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "VT": {
+   "hpi_chg_12m": 0.04311,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "WA": {
+   "hpi_chg_12m": 0.010453,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "WI": {
+   "hpi_chg_12m": 0.055978,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "WV": {
+   "hpi_chg_12m": 0.080193,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  },
+  "WY": {
+   "hpi_chg_12m": 0.036751,
+   "as_of_month": "2026-06",
+   "note": "quarterly index; as_of_month is the last month of its quarter"
+  }
+ }
+}

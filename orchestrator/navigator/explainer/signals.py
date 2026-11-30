@@ -65,7 +65,7 @@ def sustainability_signal(scen: Scenario) -> SignalResult:
         why = rk.note if rk and rk.note else "Risk didn't return a result."
         return SignalResult(Signal.NOT_ASSESSED, None, rule, (why,))
     sig = {"low": Signal.GREEN, "moderate": Signal.YELLOW, "elevated": Signal.RED}[rk.tier]
-    notes = []
+    notes = [rk.note] if rk.source == "stub" and rk.note else []   # say plainly it isn't the model
     if dti is not None and dti > 50 and _ORDER[sig] < _ORDER[Signal.YELLOW]:
         sig = Signal.YELLOW
         notes.append("Raised to yellow: debt-to-income above 50% is hard to sustain whatever the model says.")

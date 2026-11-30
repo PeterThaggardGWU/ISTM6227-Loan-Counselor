@@ -21,7 +21,7 @@ def policy(state):
         cites.append(Citation(source=SG, section="(stand-in)",
                               excerpt="Placeholder: down payments under 20% normally mean mortgage insurance; "
                                       "the Policy agent will cite the exact passage."))
-    if p.property_type.value in ("condo", "townhouse"):
+    if d.fannie_property_type == "CO" or p.property_type.value == "townhouse":   # condo, condo townhouse, or not yet known
         cites.append(Citation(source=SG, section="(stand-in)",
                               excerpt="Placeholder: condo (and some townhouse) purchases involve a project "
                                       "eligibility review; the Policy agent will cite the exact passage."))

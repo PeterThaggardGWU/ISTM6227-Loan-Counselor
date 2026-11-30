@@ -50,3 +50,6 @@ lender_match/models/lgbm_model_*.txt
 
 # ── Temporary: MRI project copied from WSL for review (never commit) ──────────
 _mri_import/
+
+# Bundle archives copied over from MRI (model_bundle/ is the copy to commit)
+risk/*.tar

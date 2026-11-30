@@ -48,8 +48,13 @@ def route_after_apply(state):
 
 
 def route_after_critic(state) -> str:
-    passed = (state.get("critic") or {}).get("passed", False)
-    return "publish_report" if passed or state.get("revisions", 0) >= config.MAX_REVISIONS else "explainer"
+    """Publish a passing draft. Send a failing LLM draft back to the Explainer with the fixes;
+    after MAX_REVISIONS failures the Explainer switches to the template. A failing template
+    draft can't be improved by rewriting, so it is published as needs_review (a counselor sees it)."""
+    c = state.get("critic") or {}
+    if c.get("passed") or c.get("writer", "template") == "template":
+        return "publish_report"
+    return "explainer"
 
 
 def route_after_publish(state) -> str:

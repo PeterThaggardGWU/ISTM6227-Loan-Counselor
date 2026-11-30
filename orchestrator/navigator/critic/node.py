@@ -35,5 +35,5 @@ def critic(state):
     if not passed:
         case.log("critic_failed", scenario_id=scen.id, fixes=fixes)
     return {"case": dump(case), "draft": dump(report), "llm_flags": flags,
-            "critic": {"passed": passed, "fixes": fixes},
+            "critic": {"passed": passed, "fixes": fixes, "writer": report.writer},
             "revisions": state.get("revisions", 0) + (0 if passed else 1)}

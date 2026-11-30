@@ -2,7 +2,8 @@
 import copy
 
 from mrn_shared import (BorrowerProfile, LenderMatchResult, LenderOption, RiskResult, Scenario, Signal, derive)
-from navigator.explainer.facts import build_facts
+from navigator import config
+from navigator.explainer.facts import FACTOR_CONTEXT, build_facts
 from navigator.explainer.signals import approval_odds, approval_signal, sustainability_signal
 from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD
 
@@ -13,7 +14,7 @@ def scen(credit=715, income=None, lenders=None, risk=None):
     if income:
         d["finances"]["annual_income"] = income
     prof = BorrowerProfile.model_validate(d)
-    return Scenario(id=0, label="Baseline", profile=prof, derived=derive(prof, 6.5),
+    return Scenario(id=0, label="Baseline", profile=prof, derived=derive(prof, config.assumptions()),
                     lender_match=lenders, risk=risk)
 
 
@@ -54,3 +55,15 @@ def test_no_comparison_between_different_sources():                      # E-O6
     child.id, child.parent_id = 1, 0
     facts = build_facts(child, parent, approval_signal(child), sustainability_signal(child))
     assert "previous_approval_odds" not in facts
+
+
+def test_facts_carry_payment_parts_risk_context_and_what_if_ideas():
+    rk = RiskResult(source="service", assessed=True, tier="moderate", top_factors=["Credit score"],
+                    suggestions=["Raising your credit score would help most."], warnings=["Outside training range."])
+    s = scen(lenders=lm(0.9), risk=rk)
+    facts = build_facts(s, None, approval_signal(s), sustainability_signal(s))
+    assert facts["housing_payment"].startswith("$") and "Property tax" in facts["payment_property_tax"]
+    assert facts["dti_housing_only"].endswith("%") and facts["payment_estimated_part"].startswith("$")
+    assert facts["risk_factor_1"] == f"Credit score: {FACTOR_CONTEXT['Credit score']}"
+    assert facts["risk_suggestion_1"] and facts["risk_warning_1"] == "Outside training range."
+    assert any("20% or more" in v for k, v in facts.items() if k.startswith("what_if_idea_"))

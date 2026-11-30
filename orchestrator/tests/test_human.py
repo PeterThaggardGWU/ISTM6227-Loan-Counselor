@@ -70,7 +70,7 @@ def test_report_failing_the_critic_never_reaches_the_borrower(session, monkeypat
     s = session()
     assert s.pause["type"] == "counselor_review"
     assert s.scenarios[0]["report"]["status"] == "needs_review"
-    assert len(s.scenarios[0]["report"]["critic_rounds"]) == config.MAX_REVISIONS
+    assert len(s.scenarios[0]["report"]["critic_rounds"]) == 1    # a template draft is not rewritten
 
 
 def test_max_rounds_ends_with_a_reason_and_plan(session, monkeypatch):   # B11 / E-W10

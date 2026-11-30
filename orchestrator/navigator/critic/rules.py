@@ -5,7 +5,8 @@
 1. No decision or guarantee language (approved, denied, qualify, pre-approved, guarantee)
 2. The not-a-lending-decision disclaimer is present
 3. Every dollar amount and percentage matches a value on the facts sheet
-4. Every citation is one the Policy agent returned, word for word
+4. Every citation is one the Policy agent returned, word for word, and every
+   "(guideline N)" reference points to one of them
 5. The signal lines match the report's signals
 6. No protected-trait words
 7. No steering language toward or away from a lender or neighborhood
@@ -35,6 +36,8 @@ STEERING = re.compile(
     r"(?:the\s+)?best\s+lender|avoid\s+(?:this|that|these)\s+lenders?|better\s+neighborhood|"
     r"(?:safer|nicer)\s+(?:area|neighborhood))\b", re.I)
 
+GUIDELINE_REF = re.compile(r"\bguidelines?\s+(\d+)", re.I)
+
 # $1,234 / $1,234.56 and 12% / 12.5%
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)")
 PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s?%")
@@ -47,7 +50,9 @@ def _numbers(text: str) -> set[float]:
 
 
 def _matches(n: float, allowed: set[float]) -> bool:
-    return any(abs(n - a) <= max(0.51, abs(a) * 0.005) for a in allowed)
+    # Only rounding to a whole number ($3,372.04 -> $3,372; 44.3% -> 44%), nothing looser:
+    # a relative tolerance would let "$9,999" pass for a $10,000 income.
+    return any(abs(n - a) <= 0.51 for a in allowed)
 
 
 def check_text(text: str) -> list[str]:
@@ -86,6 +91,10 @@ def review(report: Report, policy_citations: list[Citation]) -> list[str]:
     invented = [c for c in report.citations if (c.source, c.excerpt) not in known]
     if invented:
         fixes.append(f"{len(invented)} citation(s) don't match the Policy agent's passages; cite only those.")
+    refs = {int(n) for n in GUIDELINE_REF.findall(text)}
+    missing = sorted(n for n in refs if not 1 <= n <= len(report.citations))
+    if missing:
+        fixes.append(f"Guideline number(s) {missing} don't exist; cite only guidelines 1 to {len(report.citations)}.")
 
     for question, sig in (("Can you get approved?", report.approval_signal),        # rule 5
                           ("Can you sustain the payments?", report.sustainability_signal)):

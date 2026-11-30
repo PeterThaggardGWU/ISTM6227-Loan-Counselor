@@ -56,7 +56,7 @@ def consistency_problems(profile: BorrowerProfile, raw: dict) -> list[dict]:
         problems.append({"field": "purchase.target_county_name", "kind": "missing",
                          "problem": "target county missing"})
 
-    d = derive(profile, config.ASSUMED_RATE_PCT)
+    d = derive(profile, config.assumptions())
     if d.dti_pct is not None and d.dti_pct > 50 and not confirmed.get("high_dti"):
         problems.append({"field": "confirm.high_dti", "kind": "confirm",
                          "problem": f"estimated debt-to-income {d.dti_pct}% is above 50%"})

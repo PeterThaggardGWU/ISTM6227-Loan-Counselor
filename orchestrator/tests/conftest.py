@@ -17,7 +17,12 @@ from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD  # noqa: E402
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     monkeypatch.setattr(config, "LENDER_MATCH_URL", "")
+    monkeypatch.setattr(config, "RISK_URL", "")
     monkeypatch.setattr(config, "ASSUMED_RATE_PCT", 6.5)
+    monkeypatch.setattr(config, "PROPERTY_TAX_RATE_PCT", 1.0)
+    monkeypatch.setattr(config, "INSURANCE_RATE_PCT", 0.5)
+    monkeypatch.setattr(config, "INSURANCE_RATE_CONDO_PCT", 0.15)
+    monkeypatch.setattr(config, "MI_RATE_PCT", None)          # rate-card estimate
     monkeypatch.setattr(config, "NAVIGATOR_LLM", "off")
 
 

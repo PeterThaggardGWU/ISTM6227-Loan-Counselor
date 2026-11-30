@@ -52,3 +52,51 @@ def test_refusal_falls_back_to_template_and_escalates(session, monkeypatch):
     assert s.scenarios[0]["report"]["writer"] == "template"
     assert s.pause["type"] == "counselor_review"
     assert any("refusal" in r for r in s.pause["reasons"])
+
+
+def test_invented_number_goes_back_with_the_fix(session, monkeypatch):
+    drafts = iter([NarrativeDraft(paragraphs=["Your income of $9,999 a month is solid."]),
+                   NarrativeDraft(paragraphs=["Your income supports this price."])])
+    prompts = []
+    monkeypatch.setattr("navigator.explainer.writer.structured",
+                        lambda o, **k: prompts.append(k["user"]) or next(drafts))
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    rep = session().scenarios[0]["report"]
+    assert "9999" in prompts[1]                                   # the fix reached the writer
+    assert rep["writer"] == "llm" and [r["passed"] for r in rep["critic_rounds"]] == [False, True]
+
+
+def test_after_max_rejections_the_template_is_published(session, monkeypatch):
+    calls = []
+    monkeypatch.setattr("navigator.explainer.writer.structured",
+                        lambda o, **k: calls.append(1) or NarrativeDraft(paragraphs=["You will be approved."]))
+    s = session()
+    rep = s.scenarios[0]["report"]
+    assert len(calls) == config.MAX_REVISIONS
+    assert rep["writer"] == "template" and "rejected" in rep["fallback_reason"]
+    assert rep["status"] == "passed" and "You will be approved" not in rep["markdown"]
+
+
+def test_writer_uses_the_shared_prompt_file_and_explainer_model(session, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(config, "EXPLAINER_MODEL", "claude-haiku-5-5")
+    monkeypatch.setattr("navigator.explainer.writer.structured",
+                        lambda o, **k: seen.update(k) or NarrativeDraft(paragraphs=["Fine."]))
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    session()
+    assert seen["model"] == "claude-haiku-5-5" and "Numbers come only from facts" in seen["system"]
+
+
+import os  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.skipif(os.environ.get("RUN_LIVE_LLM") != "1", reason="spends API credit; set RUN_LIVE_LLM=1")
+def test_live_session_with_claude(session, monkeypatch):
+    """One real session: Claude writes, the Critic reviews. Prints the report."""
+    monkeypatch.setattr(config, "NAVIGATOR_LLM", "on")
+    rep = session().scenarios[0]["report"]
+    print("\n" + rep["markdown"] + f"\n\nwriter={rep['writer']} fallback={rep['fallback_reason']} "
+          f"critic_rounds={rep['critic_rounds']}")
+    assert rep["writer"] == "llm", rep["fallback_reason"]

@@ -13,11 +13,11 @@ The visual module design is in [`docs/modular-design.html`](docs/modular-design.
 |---|---|---|---|
 | Orchestrator | `navigator/core/` + `graph.py` | Alekya | Rules: routing, specialist guard, stopping, escalation |
 | Intake | `navigator/intake/` | Alekya | Interview loop; LLM reads free-text answers and what-ifs |
-| Explainer | `navigator/explainer/` | Alekya | Signals and facts by code; LLM narrative, template fallback |
-| Critic | `navigator/critic/` | Alekya | 7 rule checks + LLM review |
+| Explainer | `navigator/explainer/`; prompt in `prompts/explainer.md` | Alekya (payment and risk facts: Peter) | Signals and facts by code; LLM narrative, template fallback |
+| Critic | `navigator/critic/` | Alekya | 7 rule checks + LLM review; rejected drafts go back with fixes |
 | Borrower + counselor | `navigator/human/` | Alekya | Report, what-if, counselor review and sign-off |
 | Stop | `navigator/stop/` | Alekya | Action plan + counselor sign-off |
-| Lender Match, Risk, Policy (gray) | `navigator/agents/` | Peter | Lender Match real; Risk and Policy stand-ins |
+| Lender Match, Risk, Policy (gray) | `navigator/agents/` | Peter | Lender Match and Risk call the real services when `LENDER_MATCH_URL` / `RISK_URL` are set; Policy is a stand-in |
 | Claude gateway | `navigator/llm/` | shared | `structured()` → Pydantic model or `LLMUnavailable` |
 
 **Contract for a specialist (Peter's agents):** `fn(state) -> {"<name>": result}`
@@ -118,29 +118,75 @@ What-ifs may change only the fields in `core/routing.EDITABLE_PATHS`.
 
 ## Setup
 
+The step-by-step version, including the optional services, is in the root
+README under **Try it out**.
+
 ```bash
 cd orchestrator
-python -m venv .venv               # Python 3.11+ (Windows Git Bash: py -3.11 -m venv .venv)
-source .venv/bin/activate          # Windows Git Bash: source .venv/Scripts/activate
-pip install -r requirements.in     # also installs ../shared and this package in editable mode
+py -3.12 -m venv .venv               # macOS/Linux: python3.12 -m venv .venv
+source .venv/Scripts/activate        # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt      # pinned versions; also installs ../shared and this package (editable)
 cp .env.example .env               # then edit .env
 ```
 
 ## Run it
 
 ```bash
-python -m pytest                   # 56 tests: no network, no LLM
+python -m pytest                   # 65 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
 python scripts/demo.py             # one session: PUD/condo question, baseline, a what-if, done, sign-off
 python scripts/draw_graph.py       # writes docs/graph.mmd and docs/graph.png
 langgraph dev                      # opens LangGraph Studio in the browser
 ```
 
-For the real Lender Match, start it in its own terminal (`cd lender_match && python main.py`)
-and set `LENDER_MATCH_URL=http://localhost:8000` in `.env`. Studio needs a free
-LangSmith account; `LANGSMITH_TRACING=false` keeps run data on your machine.
+For `demo.py` and Studio to use the real services, start each in its own
+terminal first (`cd lender_match && python main.py`, port 8000;
+`cd risk && python main.py`, port 8001) and set `LENDER_MATCH_URL` and
+`RISK_URL` in `.env`. Studio needs a free LangSmith account;
+`LANGSMITH_TRACING=false` keeps run data on your machine.
 
 ## Settings
 
 Every variable is listed with its default in [`.env.example`](.env.example) and read in
-`navigator/config.py`. The ones to set before a demo: `ANTHROPIC_API_KEY`,
-`ASSUMED_RATE_PCT` (placeholder until a current rate is chosen) and `LENDER_MATCH_URL`.
+`navigator/config.py`. The main ones:
+
+| Variable | Meaning |
+|---|---|
+| `ANTHROPIC_API_KEY`, `NAVIGATOR_LLM` | Claude key; `auto` (default) turns the LLM on when a key is set, `off` forces the rule-based fallbacks |
+| `LLM_MODEL`, `EXPLAINER_MODEL`, `CRITIC_MODEL` | models; `EXPLAINER_MODEL=claude-haiku-5-5` keeps development cheap |
+| `LENDER_MATCH_URL`, `RISK_URL` | Peter's services; empty = stand-in |
+| `ASSUMED_RATE_PCT` | interest rate for the payment estimate; no default (use the latest PMMS rate). Empty = no DTI |
+| `PROPERTY_TAX_RATE_PCT` | **fallback only** (default 1.0): property tax comes from the listing if the borrower has it, else the county or state average |
+| `INSURANCE_RATE_PCT`, `INSURANCE_RATE_CONDO_PCT` | **placeholder** insurance rates when the borrower has no quote (defaults 0.5 and 0.15) |
+| `MI_RATE_PCT` | unset = estimate mortgage insurance from LTV and credit score (rate card); set only to force a flat rate |
+| `MAX_ROUNDS`, `MAX_REVISIONS` | loop limits (defaults 6 and 2) |
+| `APPROVAL_GREEN`, `APPROVAL_YELLOW` | **placeholder** thresholds for the approval traffic light (defaults 0.80 and 0.60) |
+
+DTI is the **back-end** ratio, as both models expect: other debts plus the full
+housing payment (principal and interest, property tax, insurance, mortgage
+insurance, HOA), over gross monthly income. The report shows where each part came
+from and how much of it is estimated.
+
+## How a report is written
+
+1. **Facts** (`navigator/explainer/facts.py`): code collects everything the report may
+   say, already formatted: the signals, every payment part with its source, the risk
+   factors with a plain-language explanation of each, the model's suggestions and
+   warnings, the lenders, what changed since the last scenario, and what-if ideas.
+2. **Narrative** (`navigator/explainer/writer.py`): Claude writes the explanation from
+   the facts only, following `prompts/explainer.md`. With the LLM off, a template
+   writes it instead (`template.py`).
+3. **Exact sections** (`template.compose()`): code adds the signal lines, the numbers,
+   the lender table, the guideline texts and the disclaimer around the narrative.
+
+The Critic then checks the draft: rules first (decision language, protected traits,
+steering, disclaimer, every number must be on the facts sheet, citations, signal lines),
+then an LLM review by a different model. A rejected draft goes back with the fixes;
+after `MAX_REVISIONS` rejections the template is used and `report.fallback_reason`
+says why. A template draft that still fails goes to a counselor, not the borrower.
+
+To try it live (spends API credit):
+
+```bash
+NAVIGATOR_LLM=on EXPLAINER_MODEL=claude-haiku-5-5 python scripts/demo.py
+RUN_LIVE_LLM=1 python -m pytest -k live -s     # one real session; prints the report
+```

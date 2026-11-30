@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from mrn_shared import LenderMatchResult, PolicyResult, Report, RiskResult
 
+from .. import config
 from ..core.case import dump, load_case, parent_of
 from ..llm import LLMUnavailable
 from .facts import build_facts
@@ -34,17 +35,24 @@ def explainer(state):
     previous = state.get("draft") or {}
     fixes = (state.get("critic") or {}).get("fixes", []) if previous else []
     flags = list(state.get("llm_flags") or [])
-    writer = "llm"
-    try:
-        narrative = write_narrative(facts, {"approval": approval.rule, "sustainability": sustain.rule},
-                                    citations, fixes)
-    except LLMUnavailable as e:
-        writer, narrative = "template", template_narrative(facts)
-        if str(e) != "disabled":
-            flags.append(f"Explainer fell back to the template ({e})")
+    writer, fallback = "llm", None
+    if state.get("revisions", 0) >= config.MAX_REVISIONS:
+        # The Critic rejected MAX_REVISIONS LLM drafts: the template can't invent anything.
+        writer, fallback = "template", f"the Critic rejected {config.MAX_REVISIONS} LLM drafts"
+        narrative = template_narrative(facts)
+        flags.append(f"Explainer fell back to the template ({fallback})")
+    else:
+        try:
+            narrative = write_narrative(facts, {"approval": approval.rule, "sustainability": sustain.rule},
+                                        citations, fixes)
+        except LLMUnavailable as e:
+            writer, narrative = "template", template_narrative(facts)
+            if str(e) != "disabled":
+                fallback = str(e)
+                flags.append(f"Explainer fell back to the template ({e})")
 
     report = Report(approval_signal=approval.signal, sustainability_signal=sustain.signal,
                     markdown=compose(scen, approval, sustain, facts, narrative, citations),
-                    citations=citations, facts=facts, writer=writer,
+                    citations=citations, facts=facts, writer=writer, fallback_reason=fallback,
                     critic_rounds=previous.get("critic_rounds", []))
     return {"case": dump(case), "draft": dump(report), "llm_flags": flags}

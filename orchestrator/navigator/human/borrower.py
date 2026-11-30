@@ -120,7 +120,7 @@ def apply_what_if(state):
         id=new_id, label=label or f"What-if {new_id}", kind="what_if",
         origin="counselor" if reply.get("by") == "counselor" else "borrower",
         parent_id=parent.id, changes=changes, rerun=to_run, profile=profile,
-        derived=derive(profile, config.ASSUMED_RATE_PCT),
+        derived=derive(profile, config.assumptions()),
         # results of agents that don't need to rerun carry over from the parent
         lender_match=None if "lender_match" in to_run else parent.lender_match,
         risk=None if "risk" in to_run else parent.risk,
