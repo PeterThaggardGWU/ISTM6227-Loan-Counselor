@@ -29,6 +29,8 @@ Alekya Kowta
 | [`policy/`](policy/README.md) | Guideline sources for retrieval (RAG): the Selling Guide, Servicing Guide, Regulation B and HMDA rules | Sources only |
 | `docs/` | Proposal and design documents | — |
 
+What is built and what is left: [`STATUS.md`](STATUS.md).
+
 ## One virtual environment per program
 
 Each component that runs as its own program has its own virtual
