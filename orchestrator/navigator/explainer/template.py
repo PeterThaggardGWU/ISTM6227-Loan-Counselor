@@ -113,6 +113,9 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
                      f"gross income ({facts['dti_housing_only']} for housing alone)")
     lines += [f"- _{facts[k]}_" for k in _numbered(facts, "note_")]
     lines.append(f"- Cash left after the down payment: {facts['cash_after_down_payment']}")
+    if "save_first" in facts:
+        lines.append(f"- **This scenario assumes you first save about {facts['save_first']} more.** "
+                     "With today's savings it isn't affordable yet.")
     if scen.derived.cash_after_down_payment <= 0:
         lines.append("- **Note:** this leaves nothing for closing costs or cash reserves, which lenders usually expect.")
 

@@ -90,7 +90,9 @@ def candidate_levers(s: Scenario) -> list[Lever]:
                            debt.balance)
         else:
             need = debt.balance + p.down_payment + closing - f.savings
-            stretch.append(Lever("pay_off_debt_stretch", label, {"finances.remove_debt": debt.name},
+            # After saving `need` more and paying the balance, exactly the down payment and closing costs remain.
+            stretch.append(Lever("pay_off_debt_stretch", label,
+                                 {"finances.remove_debt": debt.name, "finances.savings": f.savings + need - debt.balance},
                                  debt.balance, need))
         if payoff:
             levers.append(payoff)

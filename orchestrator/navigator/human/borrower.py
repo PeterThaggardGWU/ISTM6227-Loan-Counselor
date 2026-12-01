@@ -139,6 +139,8 @@ def apply_what_if(state):
         lender_match=None if "lender_match" in to_run else (picked or parent).lender_match,
         risk=None if "risk" in to_run else (picked or parent).risk,
         policy=None if "policy" in to_run else parent.policy,
+        # a picked suggestion keeps what it costs, so the report and action plan can say it
+        suggestion=picked.suggestion if picked is not None else None,
     )
     case.scenarios.append(scen)
     case.status = "running"
