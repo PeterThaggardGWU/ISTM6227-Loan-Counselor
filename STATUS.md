@@ -47,7 +47,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 | `stop/` | Action plan from the strongest scenario, end reason | — |
 | `llm/` | One Anthropic SDK wrapper; any failure falls back to the rule-based path | E-O4, E-O5 |
 
-**Tests:** orchestrator 65 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
+**Tests:** orchestrator 68 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
 **Docs:** `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
 
 ## Not verified yet
@@ -69,7 +69,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 - [ ] Persona sets (24, then 48) plus `run_eval.py`; baseline vs. no-Critic vs. full comparison
 - [ ] Seeded Critic set (25 bad and 25 good drafts) and an LLM golden set (5 personas)
 - [ ] GitHub Actions running `pytest` for `shared/` and `orchestrator/`
-- [ ] The action plan can call a scenario that leaves $0 cash the "strongest"; add a cash-reserve check
+- [x] ~~The action plan can call a scenario that leaves $0 cash the "strongest"~~ fixed (2026-11-30): `stop/action_plan.py` now aims for the strongest scenario whose cash left after the down payment covers estimated closing costs (3% of the price, `CLOSING_COST_SHARE`). A stronger scenario the borrower can't afford yet is named with how much more to save; if none is affordable, the strongest one is the target, as before. Still open: the check covers closing costs only, not months of payment reserves.
 
 ### Peter (specialists)
 - [x] ~~**B1 (High):** income sent in dollars, but the model was trained in thousands~~ fixed in the merge; please confirm the odds look sensible on real runs
