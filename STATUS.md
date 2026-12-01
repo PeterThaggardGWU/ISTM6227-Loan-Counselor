@@ -27,6 +27,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 **Fixed in the merge**
 - **B1:** Lender Match now converts income from dollars to HMDA thousands before scoring (`lender_match/schemas.py: income_for_model`, used in `main.py`; tests in `lender_match/tests/`). Before, a $120,000 income reached the model as $120 million.
 - Policy stand-in treats `townhouse_condo` as a condo.
+- `scripts/demo.py` answers whichever step the session pauses at. Before, it sent fixed replies, so with the real Risk model (RED → counselor review) the what-if and sign-off never ran.
 
 
 **Shared schema v0.2** (`shared/src/mrn_shared/schema.py`)
@@ -52,7 +53,11 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 ## Not verified yet
 
 - [ ] **Live LLM path on the merged code.** Peter's version reached Claude through LangChain; the merged code uses the `anthropic` SDK client in `navigator/llm/`. Run `RUN_LIVE_LLM=1 python -m pytest -k live -s` once with a key.
-- [ ] Full session against the real Lender Match (`LENDER_MATCH_URL`) and Risk (`RISK_URL`) services, after the B1 fix (approval odds will change)
+- [x] Full session against the real Lender Match and Risk services, after the B1 fix (2026-11-30, macOS, `NAVIGATOR_LLM=off`): baseline GREEN 94% / RED risk, escalated and approved, what-if, sign-off. Things for Peter to check:
+  - Lender odds didn't move with the what-if (94% → 94% for 20% down and the car loan paid off).
+  - Risk reports "No debt-to-income ratio given"; check whether the Orchestrator passes its back-end DTI to Risk.
+  - The 7.34% rate is outside the Risk model's training range (3.345–5.098) and is scored as 5.098.
+  - On macOS, `lender_match/requirements.txt` won't install (`pywin32`, `torch==…+cpu`), and `main.py` segfaults when it loads or scores the LightGBM model after `import torch` (OpenMP clash). Importing `lightgbm` before `torch` fixes it.
 - [ ] Peter reviews the merge (his Explainer/Critic were folded into Alekya's packages), then a PR into `main`
 
 ## Left to do
