@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-SOURCE = "rate-card estimate from your loan-to-value and credit score"   # full citation above
+SOURCE = "estimate from typical mortgage insurance prices for your loan-to-value and credit score"   # full citation above
 
 # Lower bound of each credit-score column: 760+, 740-759, ..., 620-639
 SCORE_BANDS = (760, 740, 720, 700, 680, 660, 640, 620)

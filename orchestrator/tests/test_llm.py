@@ -107,6 +107,16 @@ def test_stand_in_notes_are_plain_language(session):
     assert "Placeholder estimate" in md and "Placeholder lenders" in md
 
 
+def test_a_long_llm_narrative_is_sent_back(session, monkeypatch):
+    drafts = iter([NarrativeDraft(paragraphs=["Your payment includes many parts. " * 60]),
+                   NarrativeDraft(paragraphs=["Your payment is mostly the loan itself."])])
+    monkeypatch.setattr("navigator.explainer.writer.structured", lambda o, **k: next(drafts))
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    rep = session().scenarios[0]["report"]
+    assert "300 words" in rep["critic_rounds"][0]["fixes"][0]
+    assert rep["writer"] == "llm" and rep["critic_rounds"][1]["passed"]
+
+
 import os  # noqa: E402
 
 import pytest  # noqa: E402

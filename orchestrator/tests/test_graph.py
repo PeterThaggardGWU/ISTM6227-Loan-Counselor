@@ -66,7 +66,7 @@ def test_report_shows_the_full_housing_payment_and_back_end_dti(session):
     s = session()
     d = s.scenarios[0]["derived"]
     assert d["est_property_tax"] and d["est_insurance"] and d["est_mortgage_insurance"] and d["hoa_monthly"] == 100
-    assert "rate-card estimate" in d["payment_sources"]["mortgage_insurance"]
+    assert "typical mortgage insurance prices" in d["payment_sources"]["mortgage_insurance"]
     assert d["dti_pct"] > d["front_end_dti_pct"]
     md = s.scenarios[0]["report"]["markdown"]
     assert "Estimated monthly housing payment" in md and "for housing alone" in md and "is estimated" in md
