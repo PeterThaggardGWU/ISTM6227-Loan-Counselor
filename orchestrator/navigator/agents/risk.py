@@ -6,12 +6,18 @@ the model) so the loop keeps running.
 """
 from __future__ import annotations
 
+import logging
+
 import httpx
 
 from mrn_shared import RiskResult
 
 from .. import config
 from ._common import current, dump
+
+log = logging.getLogger(__name__)
+STAND_IN_NOTE = ("Placeholder estimate: the payment-risk model isn't connected, so simple rules "
+                 "were used instead.")
 
 
 def payload(scen) -> dict:
@@ -68,7 +74,9 @@ def risk(state):
         try:
             result = _from_service(scen)
         except (httpx.HTTPError, KeyError, ValueError) as e:
-            result = _stand_in(scen, f"Risk service unavailable ({type(e).__name__}); STAND-IN rules, not the model")
+            log.warning("Risk service unavailable (%s); using stand-in rules", type(e).__name__)
+            result = _stand_in(scen, STAND_IN_NOTE)
     else:
-        result = _stand_in(scen, "RISK_URL not set; STAND-IN rules, not the model")
+        log.info("RISK_URL not set; using stand-in rules")
+        result = _stand_in(scen, STAND_IN_NOTE)
     return {"risk": dump(result)}

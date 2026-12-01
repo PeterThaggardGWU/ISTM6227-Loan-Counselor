@@ -57,7 +57,7 @@ def signal_lines(approval: SignalResult, sustain: SignalResult, facts: dict) -> 
         a += f": average estimated approval odds among the top lenders in your area are {facts['approval_odds']}."
     s = f"**Can you sustain the payments?** {signal_label(sustain.signal)}"
     if sustain.signal != Signal.NOT_ASSESSED:
-        s += f": {facts.get('risk_tier', '')} risk of early delinquency."
+        s += f": {facts.get('risk_tier', '')} risk of falling behind on payments in the first two years."
     lines = [a, *[f"- {n}" for n in approval.notes], f"  _Rule: {approval.rule}_", "",
              s, *[f"- {n}" for n in sustain.notes], f"  _Rule: {sustain.rule}_"]
     return lines

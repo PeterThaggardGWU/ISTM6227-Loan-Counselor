@@ -37,7 +37,7 @@ def test_llm_narrative_is_used_and_reviewed(session, monkeypatch):
 
 
 def test_llm_review_issue_sends_the_draft_back(session, monkeypatch):
-    verdicts = iter([Verdict(issues=[Issue(kind="jargon", quote="LTV", fix="Explain LTV.")]), Verdict()])
+    verdicts = iter([Verdict(issues=[Issue(kind="jargon", quote="loan-to-value", fix="Explain loan-to-value.")]), Verdict()])
     monkeypatch.setattr("navigator.explainer.writer.structured",
                         lambda o, **k: NarrativeDraft(paragraphs=["Your loan-to-value is explained."]))
     monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: next(verdicts))
@@ -85,6 +85,26 @@ def test_writer_uses_the_shared_prompt_file_and_explainer_model(session, monkeyp
     monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
     session()
     assert seen["model"] == "claude-haiku-5-5" and "Numbers come only from facts" in seen["system"]
+
+
+def test_llm_review_sees_only_the_narrative_and_ignores_layout_quotes(session, monkeypatch):
+    seen = {}
+    issues = [Issue(kind="jargon", quote="Can you sustain the payments?", fix="Layout, not the writer's."),
+              Issue(kind="jargon", quote="HOA", fix="Spell out HOA.")]
+    monkeypatch.setattr("navigator.explainer.writer.structured",
+                        lambda o, **k: NarrativeDraft(paragraphs=["Your HOA dues are included."]))
+    monkeypatch.setattr("navigator.critic.reviewer.structured",
+                        lambda o, **k: seen.update(k) or Verdict(issues=issues))
+    monkeypatch.setattr(config, "MAX_REVISIONS", 1)
+    rep = session().scenarios[0]["report"]
+    assert '"draft_to_review": "Your HOA dues are included."' in seen["user"]
+    assert rep["critic_rounds"][0]["fixes"] == ['[jargon] "HOA": Spell out HOA.']
+
+
+def test_stand_in_notes_are_plain_language(session):
+    md = session().scenarios[0]["report"]["markdown"]
+    assert "URL" not in md and "STAND-IN" not in md and "delinquency" not in md
+    assert "Placeholder estimate" in md and "Placeholder lenders" in md
 
 
 import os  # noqa: E402

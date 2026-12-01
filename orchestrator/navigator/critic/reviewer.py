@@ -35,11 +35,24 @@ Report only real problems of these kinds:
 - steering: favoring or discouraging a specific lender, or a neighborhood for any reason other than cost
 - discouraging: shaming or needlessly negative wording
 - jargon: a mortgage term used without a plain explanation (DTI, LTV, PMI, PUD...)
-Return an empty list when the report is fine. Don't invent issues."""
+You get the writer's paragraphs ("draft_to_review") and, for context only, the whole report.
+The rest of the report (headings, traffic-light lines, numbers, lender table, guidelines,
+disclaimer) is fixed by code and reviewed separately: quote and flag only words that appear
+in draft_to_review. Terms the fixed part of the report already explains (such as
+debt-to-income or loan-to-value) don't need explaining again.
+Return an empty list when the draft is fine. Don't invent issues."""
 
 
 def llm_review(report: Report) -> list[str]:
-    user = json.dumps({"report_markdown": report.markdown, "facts": report.facts,
+    user = json.dumps({"draft_to_review": "\n".join(report.narrative),
+                       "full_report_for_context": report.markdown, "facts": report.facts,
                        "citations": [c.model_dump() for c in report.citations]}, indent=1)
     verdict = structured(Verdict, system=SYSTEM, user=user, model=config.CRITIC_MODEL, effort="low")
-    return [f"[{i.kind}] \"{i.quote}\": {i.fix}" for i in verdict.issues]
+    # The writer can only change its own paragraphs: drop issues quoting the fixed layout.
+    draft = _norm(" ".join(report.narrative))
+    return [f"[{i.kind}] \"{i.quote}\": {i.fix}" for i in verdict.issues if _norm(i.quote) in draft]
+
+
+def _norm(text: str) -> str:
+    """Compare quotes without markdown emphasis, case or spacing differences."""
+    return " ".join(text.replace("*", "").replace("_", "").lower().split())

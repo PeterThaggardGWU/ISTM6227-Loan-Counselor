@@ -58,7 +58,8 @@ def approval_signal(scen: Scenario) -> SignalResult:
 
 
 def sustainability_signal(scen: Scenario) -> SignalResult:
-    rule = "Risk model tier for serious delinquency in the first two years: low green, moderate yellow, elevated red."
+    rule = ("Payment-risk model tier for falling seriously behind on payments in the first two years: "
+            "low green, moderate yellow, elevated red.")
     rk: Optional[RiskResult] = scen.risk
     dti = scen.derived.dti_pct
     if not rk or not rk.assessed or rk.tier is None:

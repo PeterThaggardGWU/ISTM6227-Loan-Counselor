@@ -53,6 +53,7 @@ def explainer(state):
 
     report = Report(approval_signal=approval.signal, sustainability_signal=sustain.signal,
                     markdown=compose(scen, approval, sustain, facts, narrative, citations),
+                    narrative=narrative,
                     citations=citations, facts=facts, writer=writer, fallback_reason=fallback,
                     critic_rounds=previous.get("critic_rounds", []))
     return {"case": dump(case), "draft": dump(report), "llm_flags": flags}

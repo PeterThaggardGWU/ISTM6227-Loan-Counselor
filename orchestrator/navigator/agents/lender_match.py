@@ -8,12 +8,18 @@ choose the tool calls itself.
 """
 from __future__ import annotations
 
+import logging
+
 import httpx
 
 from mrn_shared import LenderMatchResult, LenderOption
 
 from .. import config
 from ._common import current, dump
+
+log = logging.getLogger(__name__)
+STAND_IN_NOTE = ("Placeholder lenders and odds: the lender model isn't connected, so these are "
+                 "examples, not real estimates.")
 
 
 def _payload(scen) -> dict:
@@ -71,7 +77,9 @@ def lender_match(state):
         try:
             result = _from_service(scen)
         except (httpx.HTTPError, KeyError, ValueError) as e:
-            result = _stand_in(scen, f"Lender Match service unavailable ({type(e).__name__}); stand-in results")
+            log.warning("Lender Match service unavailable (%s); using stand-in results", type(e).__name__)
+            result = _stand_in(scen, STAND_IN_NOTE)
     else:
-        result = _stand_in(scen, "LENDER_MATCH_URL not set; stand-in results")
+        log.info("LENDER_MATCH_URL not set; using stand-in results")
+        result = _stand_in(scen, STAND_IN_NOTE)
     return {"lender_match": dump(result)}
