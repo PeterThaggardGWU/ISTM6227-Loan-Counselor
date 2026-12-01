@@ -24,7 +24,7 @@ SCHEMA_VERSION = "0.2"
 __all__ = [
     "SCHEMA_VERSION", "STATE_FIPS", "PropertyType", "Debt", "Borrower", "Finances", "Purchase", "BorrowerProfile",
     "Assumptions", "Derived", "LenderOption", "LenderMatchResult", "RiskResult", "Citation",
-    "PolicyResult", "Signal", "Report", "CriticRound", "Scenario", "Event", "Note", "CaseFile",
+    "PolicyResult", "Signal", "Report", "CriticRound", "Suggestion", "Scenario", "Event", "Note", "CaseFile",
 ]
 
 # Two-digit state FIPS codes; a county FIPS starts with its state's code.
@@ -242,6 +242,9 @@ class Report(BaseModel):
     approval_signal: Signal = Field(description="'Can you get approved?' — from Lender Match")
     sustainability_signal: Signal = Field(description="'Can you sustain the payments?' — from Risk")
     markdown: str
+    narrative: list[str] = Field(default_factory=list,
+                                 description="The paragraphs the writer produced (LLM or template); the rest of "
+                                             "markdown is fixed layout from code")
     citations: list[Citation] = Field(default_factory=list)
     facts: dict[str, str] = Field(default_factory=dict,
                                   description="Every value the report may state (explainer/facts.py)")
@@ -252,6 +255,13 @@ class Report(BaseModel):
     revisions: int = 0
     original_markdown: Optional[str] = Field(default=None, description="Set when a counselor edits the report")
     fallback_reason: Optional[str] = Field(default=None, description="Why the template was used instead of the LLM")
+
+
+class Suggestion(BaseModel):
+    """Set on a scenario the system tried for the borrower (kind='suggested')."""
+    summary: str = Field(description="What changed, e.g. 'Paying off the car loan: debt-to-income 41.3% → 33.6%'")
+    cash_needed: Optional[float] = Field(default=None, description="Savings the change uses, dollars")
+    short_by: Optional[float] = Field(default=None, description="More to save before it's affordable; None = affordable now")
 
 
 class Scenario(BaseModel):
@@ -269,6 +279,7 @@ class Scenario(BaseModel):
     risk: Optional[RiskResult] = None
     policy: Optional[PolicyResult] = None
     report: Optional[Report] = None
+    suggestion: Optional[Suggestion] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -296,6 +307,11 @@ class CaseFile(BaseModel):
                     "done", "gave_up", "signed_off"] = "intake"
     ended_reason: Optional[EndedReason] = None
     scenarios: list[Scenario] = Field(default_factory=list)
+    suggestions: list[Scenario] = Field(
+        default_factory=list,
+        description="What-ifs the system tried for the baseline (kind='suggested'), best first, numbered "
+                    "1..n. Kept apart from `scenarios` so they never become the current scenario or count "
+                    "as a borrower round; picking one creates a normal what-if scenario.")
     events: list[Event] = Field(default_factory=list)
     counselor_notes: list[Note] = Field(default_factory=list)
     action_plan: list[str] = Field(default_factory=list)

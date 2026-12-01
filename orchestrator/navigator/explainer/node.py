@@ -7,7 +7,7 @@ from mrn_shared import LenderMatchResult, PolicyResult, Report, RiskResult
 from .. import config
 from ..core.case import dump, load_case, parent_of
 from ..llm import LLMUnavailable
-from .facts import build_facts
+from .facts import build_facts, suggestion_facts
 from .signals import approval_signal, sustainability_signal
 from .template import compose, template_narrative
 from .writer import write_narrative
@@ -30,6 +30,7 @@ def explainer(state):
     parent = parent_of(case, scen)
     approval, sustain = approval_signal(scen), sustainability_signal(scen)
     facts = build_facts(scen, parent, approval, sustain)
+    facts.update(suggestion_facts(scen, case.suggestions))
     citations = list(scen.policy.citations) if scen.policy else []
 
     previous = state.get("draft") or {}
@@ -53,6 +54,7 @@ def explainer(state):
 
     report = Report(approval_signal=approval.signal, sustainability_signal=sustain.signal,
                     markdown=compose(scen, approval, sustain, facts, narrative, citations),
+                    narrative=narrative,
                     citations=citations, facts=facts, writer=writer, fallback_reason=fallback,
                     critic_rounds=previous.get("critic_rounds", []))
     return {"case": dump(case), "draft": dump(report), "llm_flags": flags}

@@ -6,7 +6,7 @@ compose() builds every report, whoever wrote the narrative:
     **Can you get approved?** <SIGNAL> ...          <- code (signals.py)
     **Can you sustain the payments?** <SIGNAL> ...  <- code
     <narrative>                                     <- LLM (writer.py) or template_narrative()
-    ### Your numbers / Lenders to consider / Guidelines that apply   <- code (facts)
+    ### Your numbers / What would help most / Lenders to consider / Guidelines that apply   <- code (facts)
     disclaimer + what-if offer                      <- code
 
 The template version is also the "pipeline baseline" for evaluation (design.md §11.3).
@@ -24,6 +24,8 @@ DISCLAIMER = ("_This is an estimate to help you prepare. It is not a lending dec
               "only a lender can approve or deny a loan._")
 WHAT_IF_OFFER = ("Want to try a what-if? For example: a larger down payment, paying off a debt, "
                  "a different county or property type.")
+SUGGESTIONS_NOTE = ("We tried these changes for you with the same models, best first. Pick one as your "
+                    "next what-if to see the full report.")
 LENDER_ORDER_NOTE = ("Lenders are listed by the model's estimated approval odds. This is not a "
                      "recommendation of any lender; compare offers from several.")
 
@@ -57,7 +59,7 @@ def signal_lines(approval: SignalResult, sustain: SignalResult, facts: dict) -> 
         a += f": average estimated approval odds among the top lenders in your area are {facts['approval_odds']}."
     s = f"**Can you sustain the payments?** {signal_label(sustain.signal)}"
     if sustain.signal != Signal.NOT_ASSESSED:
-        s += f": {facts.get('risk_tier', '')} risk of early delinquency."
+        s += f": {facts.get('risk_tier', '')} risk of falling behind on payments in the first two years."
     lines = [a, *[f"- {n}" for n in approval.notes], f"  _Rule: {approval.rule}_", "",
              s, *[f"- {n}" for n in sustain.notes], f"  _Rule: {sustain.rule}_"]
     return lines
@@ -113,6 +115,11 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
     lines.append(f"- Cash left after the down payment: {facts['cash_after_down_payment']}")
     if scen.derived.cash_after_down_payment <= 0:
         lines.append("- **Note:** this leaves nothing for closing costs or cash reserves, which lenders usually expect.")
+
+    suggestions = _numbered(facts, "suggestion_")
+    if suggestions:
+        lines += ["", "### What would help most", *[f"{i}. {facts[k]}" for i, k in enumerate(suggestions, 1)],
+                  "", f"_{SUGGESTIONS_NOTE}_"]
 
     lm = scen.lender_match
     if lm and lm.lenders:
