@@ -47,7 +47,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 | `stop/` | Action plan from the strongest scenario, end reason | — |
 | `llm/` | One Anthropic SDK wrapper; any failure falls back to the rule-based path | E-O4, E-O5 |
 
-**Tests:** orchestrator 68 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
+**Tests:** orchestrator 75 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
 **Docs:** `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
 
 ## Not verified yet
@@ -65,7 +65,9 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 - [ ] `suggest_levers`: scenario fan-out with `Send`, feasibility filter, ranking (§7.9). Waits on real Lender Match and Risk numbers.
 - [ ] Rate snapshot in config with a startup check (D10). For now `ASSUMED_RATE_PCT` must be set by hand (`.env.example` has 7.34, PMMS as of 2026-10).
 - [ ] Intake doesn't ask for HOA dues, a listing's tax or an insurance quote yet; they can only be set in the profile or as a what-if.
-- [ ] Streamlit app with borrower and counselor views and a SQLite checkpointer (D11)
+- [x] Streamlit app with borrower and counselor views and a SQLite checkpointer (D11), on branch `feat/streamlit-ui` (2026-11-30): `orchestrator/app/streamlit_app.py` on top of `navigator/sessions.py` (start / reply / view, reusable for a web API). Borrower tab (profile, Intake questions, report, what-ifs, done), Counselor tab (review, sign-off), Case file tab (scenarios side by side, events). Live services used when their `/health` answers, else stand-ins. Claude is off in the UI for now.
+- [ ] Claude in the UI (LLM Intake free text, Explainer wording, Critic, action plan): needs an API key; the UI forces `NAVIGATOR_LLM=off` today
+- [ ] Dify front end: a small HTTP API over `navigator/sessions.py`, then a Dify app (YAML DSL) that calls it
 - [ ] Persona sets (24, then 48) plus `run_eval.py`; baseline vs. no-Critic vs. full comparison
 - [ ] Seeded Critic set (25 bad and 25 good drafts) and an LLM golden set (5 personas)
 - [ ] GitHub Actions running `pytest` for `shared/` and `orchestrator/`

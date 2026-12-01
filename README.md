@@ -86,6 +86,7 @@ From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
 |---|---|
 | Run the tests (no API calls) | `python -m pytest` |
 | Run a full session in the terminal: a baseline report, a what-if (20% down, car loan paid off), then stop | `python scripts/demo.py` |
+| Run sessions in the browser, with borrower and counselor views (Claude off for now) | `streamlit run app/streamlit_app.py`, then open <http://localhost:8501> |
 | Open the graph in LangGraph Studio and step through it (needs a free LangSmith account) | `langgraph dev` |
 | Draw the graph as a picture (`docs/graph.png`) | `python scripts/draw_graph.py` |
 

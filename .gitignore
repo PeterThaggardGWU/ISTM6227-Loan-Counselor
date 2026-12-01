@@ -53,3 +53,7 @@ _mri_import/
 
 # Bundle archives copied over from MRI (model_bundle/ is the copy to commit)
 risk/*.tar
+
+# ── Orchestrator demo UI ─────────────────────────────────────────────────────
+# Saved sessions hold borrower profiles: never commit them
+orchestrator/navigator_sessions.sqlite*

@@ -13,6 +13,8 @@ pydantic>=2.7
 httpx                         # calls the Lender Match service
 python-dotenv
 pytest
+streamlit                     # demo UI: app/streamlit_app.py
+langgraph-checkpoint-sqlite   # keeps UI sessions across restarts (D11)
 
 -e ../shared                  # mrn_shared: the case-file schema
 -e .                          # this package (navigator)
