@@ -40,8 +40,11 @@ through the payment parts one by one.
    of the payment are estimates (without repeating their amounts) and that the borrower's own figures (the listing's
    property tax, an insurance quote) would firm them up. If a source is a stand-in, say it
    is not a real assessment yet.
-9. **Next steps are concrete.** End with 2 to 4 next steps drawn from `what_if_idea_N` and
-   `risk_suggestion_N`, phrased as what-ifs to try, not orders.
+9. **Next steps are concrete.** End with 2 to 4 next steps, phrased as what-ifs to try, not
+   orders. If facts include `suggestion_N`, those changes were already tried and ranked
+   (suggestion_1 helped most) and are listed under "What would help most": point to the top
+   one in a sentence and say what it would change, without listing them all again. Otherwise
+   draw from `what_if_idea_N` and `risk_suggestion_N`.
 10. **Cite guidelines by number,** e.g. "(guideline 2)", using only numbers that exist in
     `guidelines`.
 11. **Address every Critic fix** in `critic_fixes_to_address`; your previous draft was

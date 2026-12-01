@@ -4,6 +4,7 @@ Replies to await_borrower:
     {"action": "what_if", "changes": {"purchase.down_payment": 90000}, "label": "..."}
     {"action": "what_if", "text": "what if I put 20% down?"}          # LLM parses it
     {"action": "what_if", ..., "from_scenario": 1}                    # branch from an earlier scenario (E-W9)
+    {"action": "what_if", "suggestion": 1}                            # one the system tried (suggest/)
     {"action": "done"}   {"action": "give_up"}
 Add "by": "counselor" when a counselor makes the change.
 """
@@ -28,6 +29,7 @@ HOW_TO_REPLY = {
     "what_if": {"action": "what_if", "label": "20% down, car paid off",
                 "changes": {"purchase.down_payment": 90000, "finances.remove_debt": "car loan"}},
     "what_if_text": {"action": "what_if", "text": "What if I put 20% down and paid off my car?"},
+    "suggestion": {"action": "what_if", "suggestion": 1},
     "done": {"action": "done"},
     "give_up": {"action": "give_up"},
 }
@@ -68,6 +70,8 @@ def await_borrower(state):
         "message": ("Your last few changes didn't move either signal much. Want to wrap up with an "
                     "action plan? Reply done, or keep trying what-ifs.") if wrap_up else None,
         "error": state.get("reply_error"),
+        "suggestions": [{"number": s.id, "label": s.label, "summary": s.suggestion.summary if s.suggestion else None,
+                         "changes": s.changes} for s in case.suggestions],
         "how_to_reply": HOW_TO_REPLY,
     })
     if not isinstance(reply, dict) or reply.get("action") not in ACTIONS:
@@ -90,6 +94,12 @@ def apply_what_if(state):
         return _reject(case, f"There's no scenario {reply['from_scenario']}.")
 
     changes, label = dict(reply.get("changes") or {}), reply.get("label")
+    picked = None
+    if "suggestion" in reply:
+        picked = next((s for s in case.suggestions if s.id == reply["suggestion"]), None)
+        if picked is None:
+            return _reject(case, f"There's no suggestion {reply['suggestion']}.")
+        parent, changes, label = case.get(picked.parent_id), dict(picked.changes), label or picked.label
     if not changes and reply.get("text"):
         try:
             draft = parse_what_if(reply["text"], parent.profile)
@@ -115,20 +125,25 @@ def apply_what_if(state):
         return _reject(case, "That's the same as the current scenario, so nothing would change.")
 
     to_run = agents_to_rerun(changes)
+    rerun = list(to_run)
+    if picked is not None:
+        # Lender Match and Risk already ran on exactly this profile; reuse them, rerun the rest.
+        to_run = [a for a in to_run if a not in picked.rerun]
     new_id = max(s.id for s in case.scenarios) + 1
     scen = Scenario(
         id=new_id, label=label or f"What-if {new_id}", kind="what_if",
         origin="counselor" if reply.get("by") == "counselor" else "borrower",
-        parent_id=parent.id, changes=changes, rerun=to_run, profile=profile,
+        parent_id=parent.id, changes=changes, rerun=rerun, profile=profile,
         derived=derive(profile, config.assumptions()),
-        # results of agents that don't need to rerun carry over from the parent
-        lender_match=None if "lender_match" in to_run else parent.lender_match,
-        risk=None if "risk" in to_run else parent.risk,
+        # results of agents that don't need to rerun carry over (from the picked suggestion, else the parent)
+        lender_match=None if "lender_match" in to_run else (picked or parent).lender_match,
+        risk=None if "risk" in to_run else (picked or parent).risk,
         policy=None if "policy" in to_run else parent.policy,
     )
     case.scenarios.append(scen)
     case.status = "running"
-    case.log("ran_agents", scenario_id=new_id, agents=to_run, changes=changes)
+    case.log("ran_agents", scenario_id=new_id, agents=to_run, changes=changes,
+             **({"from_suggestion": picked.id} if picked is not None else {}))
     return {"case": dump(case), "to_run": to_run, "lender_match": None, "risk": None, "policy": None,
             "draft": None, "critic": None, "revisions": 0, "reply_error": None, "llm_flags": [],
             "escalation": []}

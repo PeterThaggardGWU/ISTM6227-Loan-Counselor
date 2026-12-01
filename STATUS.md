@@ -62,7 +62,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 ## Left to do
 
 ### Orchestrator side (Alekya, or unassigned)
-- [ ] `suggest_levers`: scenario fan-out with `Send`, feasibility filter, ranking (§7.9). Waits on real Lender Match and Risk numbers.
+- [x] `suggest_levers`: scenario fan-out with `Send`, feasibility filter, ranking (§7.9), on branch `feat/scenario-fanout` (2026-12-01). After the baseline, up to 5 levers (bigger down payment, pay off the biggest debt, cheaper home, both) run through Lender Match and Risk in parallel; the report lists the top 3 under "What would help most" and the borrower can pick one (`{"suggestion": n}`). No extra Claude calls. How and why: `orchestrator/docs/scenario-fanout.md`. Not yet run against the real services; the UI doesn't show suggestions yet.
 - [ ] Rate snapshot in config with a startup check (D10). For now `ASSUMED_RATE_PCT` must be set by hand (`.env.example` has 7.34, PMMS as of 2026-10).
 - [ ] Intake doesn't ask for HOA dues, a listing's tax or an insurance quote yet; they can only be set in the profile or as a what-if.
 - [ ] Streamlit app with borrower and counselor views and a SQLite checkpointer (D11)

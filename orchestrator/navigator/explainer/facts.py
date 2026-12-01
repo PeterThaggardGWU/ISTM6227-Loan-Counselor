@@ -181,6 +181,12 @@ def payment_facts(scen: Scenario) -> dict[str, str]:
     return out
 
 
+def suggestion_facts(scen: Scenario, suggestions: list[Scenario]) -> dict[str, str]:
+    """suggestion_N: what each tried lever changed, best first (suggest/). Empty for other scenarios."""
+    return {f"suggestion_{s.id}": s.suggestion.summary
+            for s in suggestions if s.parent_id == scen.id and s.suggestion}
+
+
 def what_if_ideas(scen: Scenario) -> list[str]:
     """Concrete, checkable what-ifs the borrower could try; the writer picks from these."""
     p, d, f = scen.profile.purchase, scen.derived, scen.profile.finances

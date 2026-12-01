@@ -45,6 +45,8 @@ def assumptions():
 
 # Loop limits (stopping rules from the design review)
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "6"))        # scenarios per session
+SUGGEST_LEVERS = os.environ.get("SUGGEST_LEVERS", "on").lower() not in ("off", "0", "false")  # scenario fan-out
+MAX_SUGGESTIONS = int(os.environ.get("MAX_SUGGESTIONS", "3"))
 NARRATIVE_MAX_WORDS = int(os.environ.get("NARRATIVE_MAX_WORDS", "250"))  # Critic rule 8, LLM drafts only
 MAX_REVISIONS = int(os.environ.get("MAX_REVISIONS", "2"))  # Explainer-Critic rounds per report (design §7.6)
 

@@ -47,6 +47,9 @@ graph TD;
 	lender_match(lender_match)
 	risk(risk)
 	policy(policy)
+	suggest_levers(suggest_levers)
+	score_lever(score_lever)
+	rank_levers(rank_levers)
 	explainer(explainer)
 	critic(critic)
 	publish_report(publish_report)
@@ -75,12 +78,16 @@ graph TD;
 	intake -.-> lender_match;
 	intake -.-> policy;
 	intake -.-> risk;
-	lender_match --> explainer;
-	policy --> explainer;
+	lender_match --> suggest_levers;
+	policy --> suggest_levers;
 	publish_report -.-> action_plan;
 	publish_report -.-> await_borrower;
 	publish_report -.-> counselor_review;
-	risk --> explainer;
+	rank_levers --> explainer;
+	risk --> suggest_levers;
+	score_lever --> rank_levers;
+	suggest_levers -.-> explainer;
+	suggest_levers -.-> score_lever;
 	await_borrower -.-> await_borrower;
 	counselor_review -.-> counselor_review;
 	counselor_signoff -.-> counselor_signoff;
@@ -110,7 +117,7 @@ graph TD;
 | Pause (`type`) | Who | Reply |
 |---|---|---|
 | `intake_questions` | borrower, or counselor after the turn cap | `{"purchase": {"target_state": "MD"}}` or free text |
-| `report` | borrower | `{"action": "what_if", "changes": {"purchase.down_payment": 90000}}`, `{"action": "what_if", "text": "what if I put 20% down?"}`, add `"from_scenario": 0` to branch, `{"action": "done"}`, `{"action": "give_up"}` |
+| `report` | borrower | `{"action": "what_if", "changes": {"purchase.down_payment": 90000}}`, `{"action": "what_if", "text": "what if I put 20% down?"}`, `{"action": "what_if", "suggestion": 1}` (one of the ranked suggestions in the pause's `suggestions`), add `"from_scenario": 0` to branch, `{"action": "done"}`, `{"action": "give_up"}` |
 | `counselor_review` | counselor | `{"action": "approve"}`, `{"action": "annotate", "note": "..."}`, `{"action": "edit", "markdown": "...", "note": "..."}` |
 | `counselor_signoff` | counselor | `{"action": "approve", "note": "..."}`, `{"action": "edit_plan", "steps": ["..."]}` |
 
@@ -159,6 +166,7 @@ Every variable is listed with its default in [`.env.example`](.env.example) and 
 | `INSURANCE_RATE_PCT`, `INSURANCE_RATE_CONDO_PCT` | **placeholder** insurance rates when the borrower has no quote (defaults 0.5 and 0.15) |
 | `MI_RATE_PCT` | unset = estimate mortgage insurance from LTV and credit score (rate card); set only to force a flat rate |
 | `MAX_ROUNDS`, `MAX_REVISIONS` | loop limits (defaults 6 and 2) |
+| `SUGGEST_LEVERS`, `MAX_SUGGESTIONS` | scenario fan-out after the baseline (default on) and how many ranked suggestions the report shows (default 3); see [docs/scenario-fanout.md](docs/scenario-fanout.md) |
 | `APPROVAL_GREEN`, `APPROVAL_YELLOW` | **placeholder** thresholds for the approval traffic light (defaults 0.80 and 0.60) |
 
 DTI is the **back-end** ratio, as both models expect: other debts plus the full
