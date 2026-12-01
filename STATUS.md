@@ -53,9 +53,8 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 ## Not verified yet
 
 - [ ] **Live LLM path on the merged code.** Peter's version reached Claude through LangChain; the merged code uses the `anthropic` SDK client in `navigator/llm/`. Run `RUN_LIVE_LLM=1 python -m pytest -k live -s` once with a key.
-- [x] Full session against the real Lender Match and Risk services, after the B1 fix (2026-11-30, macOS, `NAVIGATOR_LLM=off`): baseline GREEN 94% / RED risk, escalated and approved, what-if, sign-off. Things for Peter to check:
-  - Lender odds didn't move with the what-if (94% → 94% for 20% down and the car loan paid off).
-  - Risk reports "No debt-to-income ratio given"; check whether the Orchestrator passes its back-end DTI to Risk.
+- [x] Full session against the real Lender Match and Risk services, after the B1 fix (2026-11-30, macOS, `NAVIGATOR_LLM=off`, `ASSUMED_RATE_PCT=7.34`): baseline GREEN 99% / RED risk (DTI 43.5%), escalated and approved; what-if (20% down, car loan paid off) GREEN 99% / YELLOW risk (DTI 33.4%); sign-off. Without `ASSUMED_RATE_PCT` (no `.env`) there is no housing payment, so DTI is empty and Risk warns "No debt-to-income ratio given". Things for Peter to check:
+  - Lender odds sit at 98–100% for this borrower and don't move with the what-if (99% → 99%); is the model saturating for borrowers like this?
   - The 7.34% rate is outside the Risk model's training range (3.345–5.098) and is scored as 5.098.
   - On macOS, `lender_match/requirements.txt` won't install (`pywin32`, `torch==…+cpu`), and `main.py` segfaults when it loads or scores the LightGBM model after `import torch` (OpenMP clash). Importing `lightgbm` before `torch` fixes it.
 - [ ] Peter reviews the merge (his Explainer/Critic were folded into Alekya's packages), then a PR into `main`
