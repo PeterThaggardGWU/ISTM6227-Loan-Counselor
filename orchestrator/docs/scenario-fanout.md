@@ -126,6 +126,6 @@ lever "unavailable"; it isn't compared, and the session carries on.
 ## Not done yet
 
 - Not run yet against the real Lender Match and Risk services (only offline stand-ins).
-- The Streamlit UI (branch `feat/streamlit-ui`) doesn't show suggestions or a "try this" button yet.
+- The Streamlit UI shows suggestions with a Try this button on `feat/streamlit-ui` (merged there; not on `feat/scenario-fanout`).
 - `orchestrator/docs/graph.png` isn't regenerated, because `scripts/draw_graph.py` sends
   the graph to mermaid.ink. The Mermaid source in the README is up to date.

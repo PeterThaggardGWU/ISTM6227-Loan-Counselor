@@ -108,6 +108,10 @@ def sidebar():
     lm_up, rk_up = service_up(lm), service_up(rk)
     # A service that doesn't answer is switched off, so its stand-in is used without waiting on a timeout.
     apply_settings(lender_match_url=lm if lm_up else "", risk_url=rk if rk_up else "", rate_pct=rate, llm="off")
+    config.SUGGEST_LEVERS = st.sidebar.toggle(
+        "Suggest changes after the first report", config.SUGGEST_LEVERS,
+        help="Scenario fan-out: tries a bigger down payment, paying off a debt and a cheaper home in "
+             "parallel, then ranks them. Applies to new sessions.")
     st.sidebar.markdown(
         f"- Lender Match: {':green[live model]' if lm_up else ':orange[stand-in] (service not running)'}\n"
         f"- Risk: {':green[live model]' if rk_up else ':orange[stand-in] (service not running)'}\n"
@@ -240,8 +244,30 @@ def borrower_panel(view, pause):
     report_header(pause)
     with st.container(border=True):
         st.markdown(pause["report_markdown"])
+    suggestions_panel(view, case, pause)
     st.divider()
     what_if_form(view, case, pause)
+
+
+def suggestions_panel(view, case, pause):
+    """The changes the system tried after the baseline (scenario fan-out), each with a Try this button."""
+    items = pause.get("suggestions") or []
+    if not items:
+        return
+    base = scenario(case, case["suggestions"][0]["parent_id"])["label"] if case.get("suggestions") else "Baseline"
+    st.markdown("### Suggested changes")
+    st.caption(f"Tried for you from \"{base}\" with the same models, best first. "
+               "Try one to get its full report.")
+    tried = {e["detail"]["from_suggestion"]: e["detail"]["scenario_id"] for e in case["events"]
+             if e["kind"] == "ran_agents" and "from_suggestion" in e["detail"]}
+    for s in items:
+        with st.container(border=True):
+            c_text, c_btn = st.columns([5, 1])
+            c_text.markdown(f"**{s['number']}. {s['label']}**  \n{s['summary'].split(': ', 1)[-1] if s.get('summary') else ''}")
+            if s["number"] in tried:
+                c_btn.caption(f"Tried: scenario {tried[s['number']]}")
+            elif c_btn.button("Try this", key=f"suggestion_{s['number']}", type="primary" if not tried and s["number"] == 1 else "secondary"):
+                act(navigator().reply, view.session_id, {"action": "what_if", "suggestion": s["number"]})
 
 
 def what_if_form(view, case, pause):
@@ -407,6 +433,13 @@ def case_file(view):
         })
     st.markdown("**Scenarios**")
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    tried = next((e["detail"] for e in case["events"] if e["kind"] == "suggested_levers"), None)
+    if tried:
+        st.markdown("**Changes the system tried (scenario fan-out)**")
+        st.dataframe(pd.DataFrame([{"Change": t["label"], "Suggested": t["label"] in tried["suggested"],
+                                    "Effect": (t["summary"] or "no material change").split(": ", 1)[-1],
+                                    "Made worse": ", ".join(t["worse"]) or "—"}
+                                   for t in tried["tried"]]), hide_index=True, width="stretch")
     st.markdown("**Events**")
     st.dataframe(pd.DataFrame([{"When": e["at"][11:19], "Event": e["kind"],
                                 "Details": json.dumps({k: v for k, v in e.items() if k not in ("at", "kind")})}
