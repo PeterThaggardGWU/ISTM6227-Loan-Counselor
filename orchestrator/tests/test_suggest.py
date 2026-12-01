@@ -36,6 +36,8 @@ def test_levers_from_the_borrowers_own_numbers():
     assert levers["bigger_down_payment"].changes == {"purchase.down_payment": 76500}     # 90k - 13.5k closing
     assert levers["lower_price"].changes == {"purchase.purchase_price": 405000}
     assert levers["pay_off_debt_stretch"].short_by == 9000      # 18k + 67.5k + 13.5k - 90k
+    # after saving 9k more and paying 18k, exactly the down payment + closing costs remain
+    assert levers["pay_off_debt_stretch"].changes["finances.savings"] == 81000
     assert levers["bigger_down_payment_stretch"].short_by == 13500
     assert all(l.short_by is None for k, l in levers.items() if not k.endswith("_stretch"))
 
@@ -142,3 +144,18 @@ def test_a_lever_that_makes_anything_worse_is_logged_not_suggested(session):
     assert labels and not any("home instead of" in l for l in labels)
     worse = [e for e in s.case["events"] if e["kind"] == "lever_made_worse"]
     assert worse and "home instead of" in worse[0]["detail"]["label"]
+
+
+def test_a_picked_stretch_suggestion_says_how_much_to_save_first(session):
+    s = session()
+    stretch = next(x for x in s.case["suggestions"] if x["suggestion"]["short_by"])
+    s.resume({"action": "what_if", "suggestion": stretch["id"]})
+    w = s.scenarios[-1]
+    need = f"${stretch['suggestion']['short_by']:,.0f}"
+    assert w["suggestion"]["short_by"] == stretch["suggestion"]["short_by"]
+    assert f"assumes you first save about {need} more" in w["report"]["markdown"]
+    assert w["report"]["status"] == "passed"                  # the Critic's number check accepts it
+    s.resume({"action": "done"})
+    plan = s.pause["action_plan"]
+    assert stretch["label"] in plan[0]                         # it became the target
+    assert plan[1] == f"Save about {need} more first: the \"{stretch['label']}\" scenario assumes it."

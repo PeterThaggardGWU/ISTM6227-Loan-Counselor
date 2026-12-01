@@ -65,6 +65,9 @@ def rule_steps(case: CaseFile) -> list[str]:
     steps: list[str] = []
     if best.id != 0:
         steps.append(f"Your strongest result was the \"{best.label}\" scenario. Use it as your target.")
+        if best.suggestion and best.suggestion.short_by:
+            steps.append(f"Save about {money(best.suggestion.short_by)} more first: the \"{best.label}\" "
+                         "scenario assumes it.")
     stronger = strongest_scenario(case)
     if stronger.id != best.id:
         short = closing_costs(stronger) - stronger.derived.cash_after_down_payment
