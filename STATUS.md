@@ -47,7 +47,17 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 | `stop/` | Action plan from the strongest scenario, end reason | — |
 | `llm/` | One Anthropic SDK wrapper; any failure falls back to the rule-based path | E-O4, E-O5 |
 
-**Tests:** orchestrator 75 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
+**Tests:** orchestrator 104 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 19 + 1 expected failure; risk 61 (all run 2026-12-02). Orchestrator and shared run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key).
+
+**Testing each agent on its own** (each in its own venv, from its folder, `python -m pytest`):
+
+| Agent | Standalone tests | What they cover |
+|---|---|---|
+| Lender Match | `lender_match/tests/` (real models, in-process, no server) | Health, sample payload, ranking and response fields, `top_k`, county name = FIPS, Model B ignores protected traits, DTI direction, 422/404 on bad input, income units (B1). Known issue as `xfail`: odds fall slightly as income rises past ~$90k |
+| Risk | `risk/tests/` (real model, in-process) | All 56 golden cases through the API, market inputs, credit-score direction, reason wording |
+| Orchestrator side of both | `orchestrator/tests/test_agent_adapters.py` (no services, HTTP faked) | The request built from the borrower's numbers, a contract check against `lender_match/schemas.py`, reading the reply, stand-in fallback when a service is down |
+| Intake, Explainer, Critic, Stop, fan-out | `orchestrator/tests/test_intake.py`, `test_explainer.py`, `test_critic.py`, `test_stop.py`, `test_suggest.py` | Each node's rules, mostly without running the graph |
+| Policy | — | Not built yet; the stand-in is covered in `test_specialists.py` |
 **Docs:** `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
 
 ## Not verified yet
