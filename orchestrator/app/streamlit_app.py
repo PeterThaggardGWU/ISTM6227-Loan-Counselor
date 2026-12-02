@@ -3,8 +3,8 @@
 Run from orchestrator/, with the venv active:
     streamlit run app/streamlit_app.py
 
-Claude is off in this UI for now (every agent uses its rule-based path). Lender Match and
-Risk are used when their services answer at the URLs in the sidebar; otherwise stand-ins.
+Claude is off in this UI for now (every agent uses its rule-based path). Lender Match,
+Risk and Policy are used when their services answer at the URLs in the sidebar; otherwise stand-ins.
 Sessions are kept in navigator_sessions.sqlite (D11), so a page refresh doesn't lose them.
 """
 from __future__ import annotations
@@ -102,12 +102,14 @@ def sidebar():
     st.sidebar.header("Settings")
     lm = st.sidebar.text_input("Lender Match URL", config.LENDER_MATCH_URL or "http://localhost:8000")
     rk = st.sidebar.text_input("Risk URL", config.RISK_URL or "http://localhost:8001")
+    po = st.sidebar.text_input("Policy URL", config.POLICY_URL or "http://localhost:8002")
     rate = st.sidebar.number_input("Interest rate assumption (%)", 1.0, 15.0,
                                    float(config.ASSUMED_RATE_PCT or DEFAULT_RATE), 0.01,
                                    help="Needed for the monthly payment and DTI. Latest PMMS 30-year rate.")
-    lm_up, rk_up = service_up(lm), service_up(rk)
+    lm_up, rk_up, po_up = service_up(lm), service_up(rk), service_up(po)
     # A service that doesn't answer is switched off, so its stand-in is used without waiting on a timeout.
-    apply_settings(lender_match_url=lm if lm_up else "", risk_url=rk if rk_up else "", rate_pct=rate, llm="off")
+    apply_settings(lender_match_url=lm if lm_up else "", risk_url=rk if rk_up else "",
+                   policy_url=po if po_up else "", rate_pct=rate, llm="off")
     config.SUGGEST_LEVERS = st.sidebar.toggle(
         "Suggest changes after the first report", config.SUGGEST_LEVERS,
         help="Scenario fan-out: tries a bigger down payment, paying off a debt and a cheaper home in "
@@ -115,7 +117,7 @@ def sidebar():
     st.sidebar.markdown(
         f"- Lender Match: {':green[live model]' if lm_up else ':orange[stand-in] (service not running)'}\n"
         f"- Risk: {':green[live model]' if rk_up else ':orange[stand-in] (service not running)'}\n"
-        "- Policy: :orange[stand-in] (not built yet)\n"
+        f"- Policy: {':green[guideline index]' if po_up else ':orange[stand-in] (service not running)'}\n"
         "- Claude: :gray[off] (rule-based wording; added later)")
     if st.sidebar.button("Recheck services"):
         st.rerun()

@@ -18,6 +18,7 @@ from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD  # noqa: E402
 def offline(monkeypatch):
     monkeypatch.setattr(config, "LENDER_MATCH_URL", "")
     monkeypatch.setattr(config, "RISK_URL", "")
+    monkeypatch.setattr(config, "POLICY_URL", "")
     monkeypatch.setattr(config, "ASSUMED_RATE_PCT", 6.5)
     monkeypatch.setattr(config, "PROPERTY_TAX_RATE_PCT", 1.0)
     monkeypatch.setattr(config, "INSURANCE_RATE_PCT", 0.5)

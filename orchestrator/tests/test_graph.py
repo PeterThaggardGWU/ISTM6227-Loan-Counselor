@@ -36,9 +36,16 @@ def test_credit_score_what_if_reruns_risk_and_lender_match_and_carries_policy(se
     assert wi["risk"]["tier"] == "moderate" and "Credit score" in wi["risk"]["top_factors"]
 
 
-def test_change_that_affects_no_model_reruns_only_the_explainer(session):
+def test_savings_change_reruns_no_model_only_policy(session):
+    # savings feed the reserves guideline (cash after the down payment), not any model
     s = session().resume({"action": "what_if", "changes": {"finances.savings": 100000}})
-    assert s.scenarios[1]["rerun"] == [] and s.scenarios[1]["report"] is not None
+    assert s.scenarios[1]["rerun"] == ["policy"] and s.scenarios[1]["report"] is not None
+    assert s.scenarios[1]["lender_match"] == s.scenarios[0]["lender_match"]
+
+
+def test_paying_off_a_debt_reruns_policy_because_dti_changes(session):
+    s = session().resume({"action": "what_if", "changes": {"finances.remove_debt": "car loan"}})
+    assert "policy" in s.scenarios[1]["rerun"]
 
 
 def test_done_goes_to_action_plan_then_counselor_signoff(session):

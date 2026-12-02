@@ -139,10 +139,14 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
 
     if citations:
         lines += ["", "### Guidelines that apply"]
-        lines += [f"{i}. {c.excerpt} ({c.source}{', ' + c.section if c.section else ''})"
-                  for i, c in enumerate(citations, 1)]
+        for i, c in enumerate(citations, 1):
+            lines.append(f"{i}. {c.excerpt} ({c.source}{', ' + c.section if c.section else ''})")
+            if c.why:
+                lines.append(f"    - _Why this applies: {c.why}_")
     elif scen.policy and scen.policy.source == "unavailable":
         lines += ["", "_Guideline references are unavailable for this report._"]
+    elif scen.policy and scen.policy.note:
+        lines += ["", f"_{scen.policy.note}_"]
 
     lines += ["", DISCLAIMER, "", WHAT_IF_OFFER]
     return "\n".join(lines)

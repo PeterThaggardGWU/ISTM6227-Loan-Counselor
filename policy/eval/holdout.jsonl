@@ -1,0 +1,15 @@
+{"q": "is mortgage insurance required on a 90% LTV purchase", "expect": ["B7-1-02", "B7-1-01"], "style": "rule"}
+{"q": "eligibility requirements for units in planned unit developments", "expect": ["B4-2.3-01"], "style": "rule"}
+{"q": "gifts of equity from a family member selling the home", "expect": ["B3-4.3-05"], "style": "rule"}
+{"q": "monthly debt obligations included in the DTI", "expect": ["B3-6-05", "B3-6-02"], "style": "rule"}
+{"q": "first-generation homebuyer loans", "expect": ["B2-2-07"], "style": "rule"}
+{"q": "payment deferral after a hardship is resolved", "expect": ["D2-3.2-04"], "style": "rule"}
+{"q": "temporary interest rate buydowns", "expect": ["B2-1.4-04"], "style": "rule"}
+{"q": "my lender says I need PMI, how long do I pay it", "expect": ["B-8.1-04", "B7-1-02"], "style": "borrower"}
+{"q": "my debt to income is 48 percent, is that too high", "expect": ["B3-6-02"], "style": "borrower"}
+{"q": "my aunt wants to help with the money to buy the house", "expect": ["B3-4.3-04"], "style": "borrower"}
+{"q": "the townhouse is in a community with an HOA, what are the rules", "expect": ["B4-2.3-01", "B4-2.1-01"], "style": "borrower"}
+{"q": "will the lender check my credit report and what score counts", "expect": ["B3-5.1-01", "B3-5.1-02"], "style": "borrower"}
+{"q": "who pays my property taxes and homeowners insurance each year", "expect": ["B2-1.5-04", "B-1-01"], "style": "borrower"}
+{"q": "if I get sick and miss a few payments what are my options", "expect": ["D2-3.2-01", "D2-3.1-01", "D2-1-01", "D2-3.2-04", "A4-2.1-01"], "style": "borrower"}
+{"q": "how many months of mortgage payments do I need saved up", "expect": ["B3-4.1-01"], "style": "borrower"}

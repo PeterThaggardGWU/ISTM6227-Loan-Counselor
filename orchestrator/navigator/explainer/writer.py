@@ -37,7 +37,8 @@ def write_narrative(facts: dict, rules: dict, citations: list[Citation], fixes: 
     user = json.dumps({
         "facts": facts,
         "signal_rules": rules,
-        "guidelines": [{"number": i, "source": c.source, "section": c.section, "excerpt": c.excerpt}
+        "guidelines": [{"number": i, "source": c.source, "section": c.section, "excerpt": c.excerpt,
+                        "why_it_applies": c.why}
                        for i, c in enumerate(citations, 1)],
         "critic_fixes_to_address": fixes,
     }, indent=1)

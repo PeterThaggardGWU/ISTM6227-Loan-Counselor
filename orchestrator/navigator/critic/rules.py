@@ -69,9 +69,24 @@ def check_text(text: str) -> list[str]:
     return fixes
 
 
+def _without_citations(text: str, citations: list[Citation]) -> str:
+    """The report minus what the Policy agent supplied (guideline excerpts, sections, reasons).
+
+    Those are the guide's own words ("guarantee", "qualify", fair-lending terms and rule
+    thresholds appear in it) or code-written reasons, not the tool speaking to the borrower.
+    Rule 4 checks that they match the Policy agent's passages word for word.
+    """
+    for c in citations:
+        for part in (c.excerpt, c.section, c.why):
+            if part:
+                text = text.replace(part, "")
+    return text
+
+
 def review(report: Report, policy_citations: list[Citation]) -> list[str]:
     text = report.markdown
-    fixes = check_text(text)
+    own_text = _without_citations(text, report.citations)
+    fixes = check_text(own_text)
 
     if DISCLAIMER not in text:                                                      # rule 2
         fixes.append("Add the 'not a lending decision' disclaimer exactly as written.")
@@ -81,10 +96,7 @@ def review(report: Report, policy_citations: list[Citation]) -> list[str]:
         allowed |= _numbers(v)
     for c in report.citations:
         allowed |= _numbers(c.excerpt)
-    text_wo_quotes = text
-    for c in report.citations:
-        text_wo_quotes = text_wo_quotes.replace(c.excerpt, "")
-    bad = sorted(n for n in _numbers(text_wo_quotes) if not _matches(n, allowed))
+    bad = sorted(n for n in _numbers(own_text) if not _matches(n, allowed))
     if report.facts and bad:
         fixes.append("These numbers aren't in the case file: "
                      + ", ".join(f"{n:g}" for n in bad[:5]) + ". Use only values from the facts.")
@@ -93,7 +105,7 @@ def review(report: Report, policy_citations: list[Citation]) -> list[str]:
     invented = [c for c in report.citations if (c.source, c.excerpt) not in known]
     if invented:
         fixes.append(f"{len(invented)} citation(s) don't match the Policy agent's passages; cite only those.")
-    refs = {int(n) for n in GUIDELINE_REF.findall(text)}
+    refs = {int(n) for n in GUIDELINE_REF.findall(own_text)}
     missing = sorted(n for n in refs if not 1 <= n <= len(report.citations))
     if missing:
         fixes.append(f"Guideline number(s) {missing} don't exist; cite only guidelines 1 to {len(report.citations)}.")

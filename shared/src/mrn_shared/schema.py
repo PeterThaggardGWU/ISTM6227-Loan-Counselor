@@ -215,11 +215,13 @@ class Citation(BaseModel):
     source: str = Field(description="e.g. 'Fannie Mae Selling Guide'")
     section: Optional[str] = None
     excerpt: str
+    why: Optional[str] = Field(default=None, description="Plain words: why this passage applies to the case")
 
 
 class PolicyResult(BaseModel):
     source: Source
     citations: list[Citation] = Field(default_factory=list)
+    note: Optional[str] = Field(default=None, description="e.g. why nothing was cited (FHA) or why it failed")
 
 
 # ── Report and case file ──────────────────────────────────────────────────────

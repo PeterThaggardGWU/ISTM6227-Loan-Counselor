@@ -17,7 +17,7 @@ The visual module design is in [`docs/modular-design.html`](docs/modular-design.
 | Critic | `navigator/critic/` | Alekya | 7 rule checks + LLM review; rejected drafts go back with fixes |
 | Borrower + counselor | `navigator/human/` | Alekya | Report, what-if, counselor review and sign-off |
 | Stop | `navigator/stop/` | Alekya | Action plan + counselor sign-off |
-| Lender Match, Risk, Policy (gray) | `navigator/agents/` | Peter | Lender Match and Risk call the real services when `LENDER_MATCH_URL` / `RISK_URL` are set; Policy is a stand-in |
+| Lender Match, Risk, Policy (gray) | `navigator/agents/` | Peter | Each calls its service when `LENDER_MATCH_URL` / `RISK_URL` / `POLICY_URL` is set; Policy cites Selling and Servicing Guide passages |
 | Claude gateway | `navigator/llm/` | shared | `structured()` → Pydantic model or `LLMUnavailable` |
 
 **Contract for a specialist (Peter's agents):** `fn(state) -> {"<name>": result}`
@@ -181,7 +181,7 @@ Every variable is listed with its default in [`.env.example`](.env.example) and 
 |---|---|
 | `ANTHROPIC_API_KEY`, `NAVIGATOR_LLM` | Claude key; `auto` (default) turns the LLM on when a key is set, `off` forces the rule-based fallbacks |
 | `LLM_MODEL`, `EXPLAINER_MODEL`, `CRITIC_MODEL` | models; `EXPLAINER_MODEL=claude-haiku-5-5` keeps development cheap |
-| `LENDER_MATCH_URL`, `RISK_URL` | Peter's services; empty = stand-in |
+| `LENDER_MATCH_URL`, `RISK_URL`, `POLICY_URL` | Peter's services; empty = stand-in. A Policy URL that is set but fails gives "guideline references unavailable", not placeholders |
 | `ASSUMED_RATE_PCT` | interest rate for the payment estimate; no default (use the latest PMMS rate). Empty = no DTI |
 | `PROPERTY_TAX_RATE_PCT` | **fallback only** (default 1.0): property tax comes from the listing if the borrower has it, else the county or state average |
 | `INSURANCE_RATE_PCT`, `INSURANCE_RATE_CONDO_PCT` | **placeholder** insurance rates when the borrower has no quote (defaults 0.5 and 0.15) |
