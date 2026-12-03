@@ -139,8 +139,9 @@ cp .env.example .env               # then edit .env
 ## Run it
 
 ```bash
-python -m pytest                   # 75 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
+python -m pytest                   # 135 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
 python scripts/demo.py             # one session: PUD/condo question, baseline, a what-if, done, sign-off
+python scripts/demo.py --list      # the demo personas; run one with --persona fha (--rounds 0: baseline only)
 streamlit run app/streamlit_app.py # demo UI in the browser: borrower and counselor views (below)
 python scripts/draw_graph.py       # writes docs/graph.mmd and docs/graph.png
 langgraph dev                      # opens LangGraph Studio in the browser
@@ -156,18 +157,37 @@ terminal first (`cd lender_match && python main.py`, port 8000;
 
 `streamlit run app/streamlit_app.py` opens the Navigator at <http://localhost:8501>:
 
-- **Borrower** tab: the profile form (pre-filled with the demo borrower), Intake's
+- **Start** screen: pick a demo persona (`scripts/sample_profiles.py: PERSONAS`, below) and
+  start, or choose "Enter my own numbers" for the profile form.
+- **Borrower** tab: Intake's
   questions, each report, what-ifs (down payment, price, income, credit score, paying off
   a debt, county, property type, term; branch from any earlier scenario), then *done* or *stop*.
 - **Counselor** tab: escalated reports (approve, approve with a note, or edit) and the
   final sign-off, where the action plan can be edited.
 - **Case file** tab: every scenario side by side (signals, odds, risk tier, DTI, LTV,
   payment, cash left, which results came from the live models), the event log and notes.
-- **Sidebar:** the Lender Match and Risk URLs (a service that doesn't answer its `/health`
-  check is replaced by its stand-in), the interest-rate assumption (default 7.34), and
-  earlier sessions to reopen.
+- **Graph** tab: the agent graph drawn from the compiled code with Graphviz in the
+  browser (no network, always current), coloured by kind of node.
+- **Sidebar:** the Lender Match, Risk and Policy URLs, the interest-rate assumption
+  (default 7.34), and earlier sessions to reopen. Switches:
+  - *Use stand-ins for services that aren't running* (on): a service that doesn't answer
+    its `/health` check is replaced by its stand-in. Off: its URL is kept, so the call
+    fails and the report says "not assessed" (demo step 6).
+  - *Claude writes the explanation* (off): enabled only when `ANTHROPIC_API_KEY` is set
+    before starting the app. On, each report costs a few Claude calls.
+  - *Suggest changes after the first report* (on): scenario fan-out.
 
-Claude is off in the UI for now: every agent uses its rule-based path. Sessions are
+| Persona | Shows |
+|---|---|
+| `montgomery` (default) | Intake asks PUD or condo; with the real models, approval green but payment risk red |
+| `strong` | Green on both questions, nothing for a counselor to flag |
+| `dc_condo` | 5% down on a condo: mortgage insurance, condo dues, condo citations |
+| `fha` | FHA: Lender Match runs, payment risk "not assessed" |
+| `high_dti` | Red payment risk; the scripted what-if brings DTI under 43% |
+| `missing_info` | No income or county: Intake asks before any agent runs |
+
+Each persona also has its Intake answers and a scripted what-if, used by `demo.py` and
+`tests/test_personas.py` (which checks each persona's expected signals with stand-ins). Sessions are
 saved in `navigator_sessions.sqlite` (set `NAVIGATOR_DB` to move it), so a refresh or a
 restart doesn't lose them. The file holds borrower profiles and is git-ignored.
 The UI calls `navigator/sessions.py` (start, reply, view), which a web API can wrap later.

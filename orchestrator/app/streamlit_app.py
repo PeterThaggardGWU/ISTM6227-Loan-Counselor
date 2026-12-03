@@ -3,8 +3,13 @@
 Run from orchestrator/, with the venv active:
     streamlit run app/streamlit_app.py
 
-Claude is off in this UI for now (every agent uses its rule-based path). Lender Match,
-Risk and Policy are used when their services answer at the URLs in the sidebar; otherwise stand-ins.
+- Start from a demo persona (scripts/sample_profiles.py: PERSONAS) or your own numbers.
+- Lender Match, Risk and Policy are used when their services answer at the URLs in the
+  sidebar. A service that isn't running uses its stand-in, or, with "Use stand-ins" off,
+  is reported as not assessed (demo step 6).
+- Claude is off by default (rule-based wording). The sidebar switch turns it on when
+  ANTHROPIC_API_KEY is set; each report then costs a few Claude calls.
+- The Graph tab draws the agent graph from the code, offline.
 Sessions are kept in navigator_sessions.sqlite (D11), so a page refresh doesn't lose them.
 """
 from __future__ import annotations
@@ -22,8 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent            # orchestrator/
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from navigator import config  # noqa: E402
+from navigator.graph import build_graph  # noqa: E402
 from navigator.sessions import Navigator, apply_settings, service_up  # noqa: E402
-from sample_profiles import TOWNHOUSE_MONTGOMERY  # noqa: E402
+from sample_profiles import DEFAULT_PERSONA, PERSONAS, TOWNHOUSE_MONTGOMERY  # noqa: E402
 
 DB_PATH = os.environ.get("NAVIGATOR_DB", str(ROOT / "navigator_sessions.sqlite"))
 DEFAULT_RATE = 7.34   # Freddie Mac PMMS 30-year, 2026-10 (same as .env.example)
@@ -107,18 +113,32 @@ def sidebar():
                                    float(config.ASSUMED_RATE_PCT or DEFAULT_RATE), 0.01,
                                    help="Needed for the monthly payment and DTI. Latest PMMS 30-year rate.")
     lm_up, rk_up, po_up = service_up(lm), service_up(rk), service_up(po)
-    # A service that doesn't answer is switched off, so its stand-in is used without waiting on a timeout.
-    apply_settings(lender_match_url=lm if lm_up else "", risk_url=rk if rk_up else "",
-                   policy_url=po if po_up else "", rate_pct=rate, llm="off")
+    stand_ins = st.sidebar.toggle(
+        "Use stand-ins for services that aren't running", True,
+        help="On: a service that isn't running is replaced by placeholder numbers, labelled as such. "
+             "Off: its URL is kept, so the call fails and the report says \"not assessed\", as it "
+             "would in production (demo step 6: stop the Risk service and rerun).")
+    has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    use_claude = st.sidebar.toggle(
+        "Claude writes the explanation", False, disabled=not has_key,
+        help="Claude writes the explanation and the Critic reviews it (a few Claude calls per report). "
+             "Off: rule-based wording, no API calls." if has_key else
+             "Set ANTHROPIC_API_KEY before starting the app to turn this on.")
+    # A service that isn't running is switched off (so its stand-in answers at once) unless
+    # stand-ins are off: then the URL stays and the failed call is reported as not assessed.
+    url = lambda u, up: u if up or not stand_ins else ""
+    apply_settings(lender_match_url=url(lm, lm_up), risk_url=url(rk, rk_up), policy_url=url(po, po_up),
+                   rate_pct=rate, llm="on" if use_claude and has_key else "off")
     config.SUGGEST_LEVERS = st.sidebar.toggle(
         "Suggest changes after the first report", config.SUGGEST_LEVERS,
         help="Scenario fan-out: tries a bigger down payment, paying off a debt and a cheaper home in "
              "parallel, then ranks them. Applies to new sessions.")
+    down = ":orange[stand-in] (service not running)" if stand_ins else ":red[not running] (not assessed)"
     st.sidebar.markdown(
-        f"- Lender Match: {':green[live model]' if lm_up else ':orange[stand-in] (service not running)'}\n"
-        f"- Risk: {':green[live model]' if rk_up else ':orange[stand-in] (service not running)'}\n"
-        f"- Policy: {':green[guideline index]' if po_up else ':orange[stand-in] (service not running)'}\n"
-        "- Claude: :gray[off] (rule-based wording; added later)")
+        f"- Lender Match: {':green[live model]' if lm_up else down}\n"
+        f"- Risk: {':green[live model]' if rk_up else down}\n"
+        f"- Policy: {':green[guideline index]' if po_up else down}\n"
+        f"- Claude: {':green[on]' if use_claude and has_key else ':gray[off] (rule-based wording)'}")
     if st.sidebar.button("Recheck services"):
         st.rerun()
 
@@ -137,11 +157,51 @@ def sidebar():
             st.rerun()
 
 
-# ── Start: the borrower profile ───────────────────────────────────────────────
+# ── Start: a persona or the borrower's own numbers ────────────────────────────
+
+OWN_NUMBERS = "own"
+
+
+def start_screen():
+    st.subheader("New session")
+    names = [*PERSONAS, OWN_NUMBERS]
+    pick = st.selectbox("Borrower", names, names.index(DEFAULT_PERSONA),
+                        format_func=lambda n: PERSONAS[n]["title"] if n in PERSONAS else "Enter my own numbers")
+    if pick == OWN_NUMBERS:
+        start_form()
+        return
+    persona = PERSONAS[pick]
+    st.caption(f"Demo persona (fictional). {persona['shows']}")
+    st.markdown(profile_summary(persona["profile"]))
+    if persona["what_ifs"]:
+        st.caption("Scripted what-if for the demo: " + "; ".join(w["label"] for w in persona["what_ifs"]))
+    if st.button("Start session", type="primary"):
+        act(navigator().start, copy.deepcopy(persona["profile"]))
+
+
+def profile_summary(profile: dict) -> str:
+    """A persona's numbers in a few lines; anything missing shows as 'not given' (Intake will ask)."""
+    b, f, p = profile.get("borrower", {}), profile.get("finances", {}), profile.get("purchase", {})
+    given = lambda v, fmt=str: fmt(v) if v is not None else ":orange[not given]"
+    price, down = p.get("purchase_price"), p.get("down_payment")
+    share = f" ({down / price:.1%})" if price and down is not None else ""
+    debts = ", ".join(f"{d['name']} {money(d['monthly_payment'])}/month" for d in f.get("monthly_debts", [])) or "none"
+    where = p.get("target_county_name") or (COUNTIES.get(p.get("target_county_fips"), ("", None))[1])
+    return "\n".join([
+        f"- **Home:** {PROPERTY_TYPES.get(p.get('property_type'), p.get('property_type'))}, "
+        f"{given(where)}, {p.get('target_state', '')}; price {given(price, money)}, "
+        f"down payment {given(down, money)}{share}; "
+        f"{'FHA' if p.get('loan_type') == 'fha' else 'conventional'} loan",
+        f"- **Money:** income {given(f.get('annual_income'), money)} a year, savings {given(f.get('savings'), money)}; "
+        f"debts: {debts}",
+        f"- **Borrower:** credit score {given(b.get('credit_score'))}, "
+        f"{'first-time buyer' if b.get('first_time_buyer', True) else 'has owned before'}",
+    ])
+
 
 def start_form():
-    st.subheader("New session: borrower profile")
-    st.caption("Pre-filled with the demo borrower. \"Townhouse (not sure…)\" makes Intake ask a question first.")
+    st.caption("Pre-filled with the Montgomery County borrower. \"Townhouse (not sure…)\" makes Intake "
+               "ask a question first.")
     d = copy.deepcopy(TOWNHOUSE_MONTGOMERY)
     b, f, p = d["borrower"], d["finances"], d["purchase"]
     with st.form("start"):
@@ -452,6 +512,52 @@ def case_file(view):
         st.json(case, expanded=False)
 
 
+# ── Graph ─────────────────────────────────────────────────────────────────────
+
+NODE_GROUPS = {   # node -> (fill colour, what it is)
+    "intake": ("#dbeafe", "agent"), "explainer": ("#dbeafe", "agent"), "critic": ("#dbeafe", "agent"),
+    "lender_match": ("#e5e7eb", "model service"), "risk": ("#e5e7eb", "model service"),
+    "policy": ("#e5e7eb", "model service"),
+    "suggest_levers": ("#dcfce7", "fan-out"), "score_lever": ("#dcfce7", "fan-out"),
+    "rank_levers": ("#dcfce7", "fan-out"),
+    "await_borrower": ("#fef3c7", "waits for a person"), "counselor_review": ("#fef3c7", "waits for a person"),
+    "counselor_signoff": ("#fef3c7", "waits for a person"),
+}
+
+
+@st.cache_data
+def graph_dot() -> str:
+    """The compiled LangGraph as Graphviz DOT, drawn in the browser (no network, always current)."""
+    g = build_graph().get_graph()
+    lines = ['digraph G {', 'rankdir=TB; nodesep=0.35; ranksep=0.4;',
+             'node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff"];',
+             'edge [fontname="Helvetica", fontsize=9, color="#6b7280"];']
+    for n in g.nodes:
+        if n in ("__start__", "__end__"):
+            lines.append(f'"{n}" [label="{n.strip("_")}", shape=oval, fillcolor="#f3f4f6"];')
+        else:
+            fill, _ = NODE_GROUPS.get(n, ("#ffffff", ""))
+            lines.append(f'"{n}" [label="{n}", fillcolor="{fill}"];')
+    for e in g.edges:
+        lines.append(f'"{e.source}" -> "{e.target}"' + (' [style=dashed];' if e.conditional else ';'))
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def graph_tab():
+    st.caption("The agent graph, drawn from the code. Solid arrows always run; dashed arrows are "
+               "decisions (which agents to rerun, whether to escalate, whether the borrower is done). "
+               "Lender Match, Risk and Policy run in parallel; score_lever runs once per suggested "
+               "change, in parallel.")
+    legend = {}
+    for fill, kind in NODE_GROUPS.values():
+        legend.setdefault(kind, fill)
+    st.markdown("  ".join(f'<span style="background:{fill};padding:2px 8px;border-radius:6px;'
+                          f'border:1px solid #d1d5db">{kind}</span>' for kind, fill in legend.items()),
+                unsafe_allow_html=True)
+    st.graphviz_chart(graph_dot(), width="stretch")
+
+
 # ── Page ──────────────────────────────────────────────────────────────────────
 
 def main():
@@ -460,14 +566,18 @@ def main():
     sidebar()
     view = st.session_state.get("view")
     if not view:
-        start_form()
+        start_tab, graph = st.tabs(["Start", "Graph"])
+        with start_tab:
+            start_screen()
+        with graph:
+            graph_tab()
         return
 
     pause = view.pause
     who = ROLE_LABEL.get(view.waiting_on) if pause else None
     if pause:
         st.markdown(f"Session `{view.session_id}` · waiting on the **{who}**")
-    tabs = st.tabs(["Borrower", "Counselor", "Case file"])
+    tabs = st.tabs(["Borrower", "Counselor", "Case file", "Graph"])
     with tabs[0]:
         if view.ended:
             ended_panel(view)
@@ -490,6 +600,8 @@ def main():
             signoff_panel(view, pause)
     with tabs[2]:
         case_file(view)
+    with tabs[3]:
+        graph_tab()
 
 
 main()
