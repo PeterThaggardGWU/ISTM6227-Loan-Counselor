@@ -12,6 +12,9 @@ APP = str(Path(__file__).resolve().parent.parent / "app" / "streamlit_app.py")
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
+    # Ignore the developer's own .env (config.py loads it into the environment): no key here.
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("NAVIGATOR_LLM", raising=False)
     monkeypatch.setenv("NAVIGATOR_DB", str(tmp_path / "ui.sqlite"))
     monkeypatch.setattr(navigator.sessions, "service_up", lambda url, timeout=2.0: False)   # stand-ins
     st.cache_resource.clear()
@@ -130,6 +133,7 @@ def test_claude_switch_is_off_and_disabled_without_a_key(app, monkeypatch):
 def test_claude_switch_turns_the_llm_on_when_a_key_is_set(tmp_path, monkeypatch):
     from navigator import config
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("NAVIGATOR_LLM", "off")                     # .env says start off
     monkeypatch.setenv("NAVIGATOR_DB", str(tmp_path / "ui.sqlite"))
     monkeypatch.setattr(navigator.sessions, "service_up", lambda url, timeout=2.0: False)
     monkeypatch.setattr(config, "NAVIGATOR_LLM", "off")
@@ -140,6 +144,21 @@ def test_claude_switch_turns_the_llm_on_when_a_key_is_set(tmp_path, monkeypatch)
     assert not t.disabled and config.NAVIGATOR_LLM == "off"           # off until switched on
     t.set_value(True).run()
     assert config.NAVIGATOR_LLM == "on" and ":green[on]" in "\n".join(m.value for m in at.sidebar.markdown)
+
+
+@pytest.mark.parametrize("mode, starts_on", [("on", True), ("auto", True), ("off", False)])
+def test_claude_switch_starts_where_navigator_llm_says(tmp_path, monkeypatch, mode, starts_on):
+    from navigator import config
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("NAVIGATOR_LLM", mode)
+    monkeypatch.setenv("NAVIGATOR_DB", str(tmp_path / "ui.sqlite"))
+    monkeypatch.setattr(navigator.sessions, "service_up", lambda url, timeout=2.0: False)
+    st.cache_resource.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    assert not at.exception
+    assert _toggle(at, "Claude writes").value is starts_on
+    assert config.NAVIGATOR_LLM == ("on" if starts_on else "off")
 
 
 def test_with_stand_ins_off_a_stopped_service_keeps_its_url(app):
