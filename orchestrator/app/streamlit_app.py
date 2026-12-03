@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -34,6 +35,7 @@ from navigator.sessions import Navigator, apply_settings, service_up  # noqa: E4
 from sample_profiles import DEFAULT_PERSONA, PERSONAS, TOWNHOUSE_MONTGOMERY  # noqa: E402
 
 DB_PATH = os.environ.get("NAVIGATOR_DB", str(ROOT / "navigator_sessions.sqlite"))
+log = logging.getLogger("navigator.app")
 DEFAULT_RATE = 7.34   # Freddie Mac PMMS 30-year, 2026-10 (same as .env.example)
 
 COUNTIES = {   # the service area (config.DC_METRO_FIPS)
@@ -98,9 +100,18 @@ def scenario(case: dict, sid: int) -> dict:
 
 
 def act(fn, *args):
-    """Run one graph step with a spinner and keep the result in the session."""
+    """Run one graph step with a spinner and keep the result in the session. If it fails, the
+    page shows the message and reloads the session from its last saved step instead of crashing."""
     with st.spinner("Running the agents…"):
-        st.session_state.view = fn(*args)
+        try:
+            st.session_state.view = fn(*args)
+        except Exception as e:  # noqa: BLE001 - any failure: report it, keep the session
+            log.exception("graph step failed")
+            st.session_state.flash = (f"That step didn't finish ({type(e).__name__}: {e}). Your session is "
+                                      "kept at its last completed step: try again, or start a new session.")
+            view = st.session_state.get("view")
+            if view:
+                st.session_state.view = navigator().view(view.session_id) or view
     st.rerun()
 
 
@@ -127,6 +138,14 @@ def sidebar():
              "explanation, and the Critic reviews it: a few Claude calls per report. Off: forms and "
              "rule-based wording, no API calls." if has_key else
              "Set ANTHROPIC_API_KEY before starting the app to turn this on.")
+    if use_claude and has_key:
+        model = st.sidebar.selectbox(
+            "Claude model", config.MODEL_CHOICES,
+            config.MODEL_CHOICES.index(config.EXPLAINER_MODEL) if config.EXPLAINER_MODEL in config.MODEL_CHOICES else 0,
+            help="Reads plain English, writes the explanation and the action plan. Haiku is the cheapest; "
+                 "the Critic stays on its own model so a different model checks the work.")
+        config.LLM_MODEL = config.EXPLAINER_MODEL = model
+        st.sidebar.caption(f"Critic: {config.CRITIC_MODEL}")
     # A service that isn't running is switched off (so its stand-in answers at once) unless
     # stand-ins are off: then the URL stays and the failed call is reported as not assessed.
     url = lambda u, up: u if up or not stand_ins else ""
@@ -343,9 +362,37 @@ def borrower_panel(view, pause):
     report_header(pause)
     with st.container(border=True):
         st.markdown(pause["report_markdown"])
+    review_trail(scenario(case, pause["scenario_id"]).get("report"))
     suggestions_panel(view, case, pause)
     st.divider()
     what_if_form(view, case, pause)
+
+
+def review_trail(report: dict | None, expanded: bool = False):
+    """How the report was written and checked: who wrote it, each Critic pass and what it asked
+    to fix, and the draft it rejected (demo step 5)."""
+    if not report:
+        return
+    rounds = report.get("critic_rounds") or []
+    writer = "Claude" if report.get("writer") == "llm" else "the rule-based template"
+    sent_back = sum(not r["passed"] for r in rounds)
+    title = (f"How this report was checked: written by {writer}, "
+             + (f"sent back {sent_back} time{'s' if sent_back != 1 else ''} by the Critic" if sent_back
+                else "passed the Critic first time"))
+    with st.expander(title, expanded=expanded):
+        if report.get("fallback_reason"):
+            st.caption(f"Template used because: {report['fallback_reason']}")
+        for i, r in enumerate(rounds, 1):
+            who = "rules and an LLM review" if r.get("reviewer") == "rules+llm" else "rules"
+            verdict = ":green[passed]" if r["passed"] else ":red[sent back]"
+            st.markdown(f"**Pass {i}** ({who}): {verdict}")
+            for fix in r.get("fixes") or []:
+                st.markdown(f"- {fix}")
+            if not r["passed"] and r.get("narrative"):
+                st.caption("The draft it sent back:")
+                st.markdown("> " + "\n>\n> ".join(r["narrative"]))
+        if report.get("status") == "approved":
+            st.caption("A counselor reviewed and approved this report before the borrower saw it.")
 
 
 def echo_what_if(case, pause):
@@ -484,6 +531,8 @@ def counselor_review_panel(view, pause):
             st.markdown("\n".join(f"- {n}" for n in pause["critic_notes"]))
     with st.container(border=True):
         st.markdown(pause["report_markdown"])
+    if view.case and pause.get("scenario_id") is not None:
+        review_trail(scenario(view.case, pause["scenario_id"]).get("report"))
     with st.form("review"):
         action = st.radio("Decision", ["approve", "annotate", "edit"], horizontal=True,
                           format_func={"approve": "Approve as is", "annotate": "Approve with a note",
@@ -552,10 +601,20 @@ def case_file(view):
             "DTI": pct(d.get("dti_pct")), "LTV": pct(d.get("ltv_pct")),
             "Payment": money(d.get("est_housing_payment")), "Cash left": money(d.get("cash_after_down_payment")),
             "Lender Match": lm.get("source", "—"), "Risk": rk.get("source", "—"),
+            "Reran": ", ".join(s.get("rerun") or []) or "—",
             "Report": r.get("status", "—"),
         })
     st.markdown("**Scenarios**")
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    with_reports = [s["id"] for s in case["scenarios"] if s.get("report")]
+    if with_reports:
+        sid = st.selectbox("Open a scenario's report", with_reports, len(with_reports) - 1,
+                           format_func=lambda i: f"{i}: {scenario(case, i)['label']}", key="case_report")
+        rep = scenario(case, sid)["report"]
+        with st.container(border=True):
+            report_header(rep)
+            st.markdown(rep["markdown"])
+        review_trail(rep)
     tried = next((e["detail"] for e in case["events"] if e["kind"] == "suggested_levers"), None)
     if tried:
         st.markdown("**Changes the system tried (scenario fan-out)**")
@@ -593,8 +652,9 @@ NODE_GROUPS = {   # node -> (fill colour, what it is)
 
 
 @st.cache_data
-def graph_dot() -> str:
-    """The compiled LangGraph as Graphviz DOT, drawn in the browser (no network, always current)."""
+def graph_dot(ran: tuple[str, ...] = ()) -> str:
+    """The compiled LangGraph as Graphviz DOT, drawn in the browser (no network, always current).
+    Nodes in `ran` get a thick outline (what ran in the last round)."""
     g = build_graph().get_graph()
     lines = ['digraph G {', 'rankdir=TB; nodesep=0.35; ranksep=0.4;',
              'node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff"];',
@@ -604,14 +664,26 @@ def graph_dot() -> str:
             lines.append(f'"{n}" [label="{n.strip("_")}", shape=oval, fillcolor="#f3f4f6"];')
         else:
             fill, _ = NODE_GROUPS.get(n, ("#ffffff", ""))
-            lines.append(f'"{n}" [label="{n}", fillcolor="{fill}"];')
+            bold = ', penwidth=3, color="#b91c1c"' if n in ran else ""
+            lines.append(f'"{n}" [label="{n}", fillcolor="{fill}"{bold}];')
     for e in g.edges:
         lines.append(f'"{e.source}" -> "{e.target}"' + (' [style=dashed];' if e.conditional else ';'))
     lines.append("}")
     return "\n".join(lines)
 
 
-def graph_tab():
+def last_round(case: dict | None) -> tuple[str, ...]:
+    """The agents that ran in the latest round (from the case file), plus the Explainer and Critic."""
+    if not case:
+        return ()
+    ev = next((e["detail"] for e in reversed(case["events"]) if e["kind"] == "ran_agents"), None)
+    if not ev:
+        return ()
+    fanout = ("suggest_levers", "score_lever", "rank_levers") if ev.get("scenario_id") == 0 and case.get("suggestions") else ()
+    return tuple(ev.get("agents") or ()) + fanout + ("explainer", "critic")
+
+
+def graph_tab(case: dict | None = None):
     st.caption("The agent graph, drawn from the code. Solid arrows always run; dashed arrows are "
                "decisions (which agents to rerun, whether to escalate, whether the borrower is done). "
                "Lender Match, Risk and Policy run in parallel; score_lever runs once per suggested "
@@ -622,7 +694,10 @@ def graph_tab():
     st.markdown("  ".join(f'<span style="background:{fill};padding:2px 8px;border-radius:6px;'
                           f'border:1px solid #d1d5db">{kind}</span>' for kind, fill in legend.items()),
                 unsafe_allow_html=True)
-    st.graphviz_chart(graph_dot(), width="stretch")
+    ran = last_round(case)
+    if ran:
+        st.caption("Outlined in red: what ran for the latest scenario: " + ", ".join(ran) + ".")
+    st.graphviz_chart(graph_dot(ran), width="stretch")
 
 
 # ── Page ──────────────────────────────────────────────────────────────────────
@@ -631,6 +706,8 @@ def main():
     st.set_page_config(page_title="Mortgage Readiness Navigator", layout="wide")
     st.title("Mortgage Readiness Navigator")
     sidebar()
+    if st.session_state.get("flash"):
+        st.error(st.session_state.pop("flash"))
     view = st.session_state.get("view")
     if not view:
         start_tab, graph = st.tabs(["Start", "Graph"])
@@ -668,7 +745,7 @@ def main():
     with tabs[2]:
         case_file(view)
     with tabs[3]:
-        graph_tab()
+        graph_tab(view.case)
 
 
 main()

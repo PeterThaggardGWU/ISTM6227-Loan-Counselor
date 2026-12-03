@@ -74,6 +74,8 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "claude-opus-5-5")            # Intake, 
 # The Explainer writes the most text per session; set EXPLAINER_MODEL=claude-haiku-5-5 to keep it cheap.
 EXPLAINER_MODEL = os.environ.get("EXPLAINER_MODEL", "").strip() or LLM_MODEL
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-sonnet-5-5")    # different model reviews the work (D6)
+# The choices a UI offers (cheapest first); any model ID works through the env vars above.
+MODEL_CHOICES = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
 LLM_TIMEOUT_S = _float("LLM_TIMEOUT_S", 60.0)
 
 

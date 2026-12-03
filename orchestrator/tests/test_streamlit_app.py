@@ -231,3 +231,67 @@ def test_without_claude_the_words_box_is_off_and_says_why(app):
     next(s for s in app.selectbox if s.label == "Borrower").set_value("words").run()
     assert any("Use Claude" in i.value for i in app.info)
     assert next(b for b in app.button if b.label == "Start session").disabled
+
+
+# --- the review trail, errors, earlier reports, model choice, graph highlight -------------------
+
+def _demo_to_report(at):
+    _button(at, "Start session").click().run()
+    at.radio[0].set_value("townhouse_pud")
+    _button(at, "Send answers").click().run()
+    assert not at.exception
+
+
+def test_report_shows_how_it_was_checked(app):
+    _demo_to_report(app)
+    assert any(e.label.startswith("How this report was checked: written by the rule-based template, "
+                                  "passed the Critic first time") for e in app.expander)
+
+
+def test_a_draft_the_critic_sent_back_is_shown_with_its_fix(claude_app, monkeypatch):
+    from navigator.critic.reviewer import Issue, Verdict
+    verdicts = iter([Verdict(issues=[Issue(kind="jargon", quote="solid", fix="Say what solid means.")]), Verdict()])
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: next(verdicts))
+    at = claude_app
+    _demo_to_report(at)
+    trail = next(e for e in at.expander if e.label.startswith("How this report was checked"))
+    assert "written by Claude, sent back 1 time by the Critic" in trail.label
+    assert any("The draft it sent back" in c.value for c in at.caption)
+    assert "Say what solid means." in _text(at) and "Your odds look solid." in _text(at)
+
+
+def test_a_failing_step_shows_a_message_and_keeps_the_session(app, monkeypatch):
+    _demo_to_report(app)
+
+    def boom(self, session_id, value):
+        raise RuntimeError("service exploded")
+
+    monkeypatch.setattr(navigator.sessions.Navigator, "reply", boom)
+    _button(app, "I'm done: make my action plan").click().run()
+    assert not app.exception
+    assert any("didn't finish (RuntimeError: service exploded)" in e.value for e in app.error)
+    assert "Your readiness: Baseline" in _text(app)                  # still on the report
+
+
+def test_case_file_opens_any_scenarios_report(app):
+    _demo_to_report(app)
+    next(n for n in app.number_input if n.label == "Down payment ($)").set_value(90000)
+    _button(app, "Run what-if").click().run()
+    pick = next(s for s in app.selectbox if s.label == "Open a scenario's report")
+    assert pick.options == ["0: Baseline", "1: down payment $90,000"]
+    pick.set_value(0).run()
+    assert "Your readiness: Baseline" in _text(app)
+
+
+def test_model_choice_appears_with_claude_on(claude_app):
+    from navigator import config
+    pick = next(s for s in claude_app.sidebar.selectbox if s.label == "Claude model")
+    pick.set_value("claude-haiku-5-5").run()
+    assert config.EXPLAINER_MODEL == config.LLM_MODEL == "claude-haiku-5-5"
+
+
+def test_graph_outlines_what_ran_last(app):
+    _demo_to_report(app)
+    spec = app.get("graphviz_chart")[0].proto.spec
+    assert '"lender_match" [label="lender_match", fillcolor="#e5e7eb", penwidth=3' in spec
+    assert '"apply_what_if" [label="apply_what_if", fillcolor="#ffffff"]' in spec

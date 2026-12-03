@@ -87,10 +87,28 @@ From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
 | To do this | Run |
 |---|---|
 | Run the tests (no API calls) | `python -m pytest` |
-| Run a full session in the terminal: a baseline report, a what-if (20% down, car loan paid off), then stop | `python scripts/demo.py` |
-| Run sessions in the browser, with borrower and counselor views (Claude off for now) | `streamlit run app/streamlit_app.py`, then open <http://localhost:8501> |
+| Run a full session in the terminal: a baseline report, a what-if (20% down, car loan paid off), then stop | `python scripts/demo.py` (`--list` for the 10 personas, `--persona fha` to run one) |
+| Run sessions in the browser: the demo app (below) | `streamlit run app/streamlit_app.py`, then open <http://localhost:8501> |
+| Evaluate every persona and write a results table | `python scripts/evaluate.py` (`--live` for the running services) |
 | Open the graph in LangGraph Studio and step through it (needs a free LangSmith account) | `langgraph dev` |
 | Draw the graph as a picture (`docs/graph.png`) | `python scripts/draw_graph.py` |
+
+#### Run the demo app
+
+1. Optional, for live models: start Lender Match (port 8000), Risk (8001) and Policy
+   (8002), each from its own folder and venv. The sidebar shows each as "live model" or
+   "stand-in"; **Recheck services** after starting one.
+2. `streamlit run app/streamlit_app.py` from `orchestrator/`.
+3. On **Start**, pick a persona (or enter your own numbers) and click **Start session**.
+   The **Borrower** tab has the report, "How this report was checked", the suggested
+   changes and the what-if form; the **Counselor** tab has reviews and sign-off; the
+   **Case file** tab has every scenario (open any one's report) and Claude's token use; the
+   **Graph** tab outlines what ran last.
+4. Optional: with `ANTHROPIC_API_KEY` set (step 3 below), switch on **Use Claude** in the
+   sidebar to type in plain English and have Claude write the explanation; pick the model
+   there (Haiku is cheapest).
+5. To show "not assessed": stop a service, switch off **Use stand-ins for services that
+   aren't running**, and start a session.
 
 In Studio, the graph pauses at `await_borrower` with the report. Resume it with
 a reply such as
@@ -101,7 +119,7 @@ or `{"action": "done"}`.
 
 This spends API credit, billed to the Claude Console organization that issued the key.
 You don't need a key for anything else: the tests, `demo.py` and the Streamlit app all
-run without one. Only the Orchestrator uses the key; Lender Match, Risk and Policy run
+run without one (the app's **Use Claude** switch stays off until a key is set). Only the Orchestrator uses the key; Lender Match, Risk and Policy run
 their models locally.
 
 1. Create an API key in your Claude Console (platform.claude.com → Settings →
