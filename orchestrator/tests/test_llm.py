@@ -205,3 +205,13 @@ def test_a_long_draft_is_trimmed_sentence_by_sentence_and_keeps_every_part(sessi
     monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
     rep = session().scenarios[0]["report"]
     assert rep["writer"] == "llm" and rep["critic_rounds"][0]["passed"]
+
+def test_a_review_item_that_says_no_change_is_needed_does_not_reject_the_draft(session, monkeypatch):
+    """A live Haiku review listed '"ranked first": This is acceptable as stated, so no change is needed'."""
+    from navigator.critic.reviewer import Issue
+    monkeypatch.setattr("navigator.explainer.writer.structured", writer("Your estimated approval odds are an estimate."))
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict(issues=[
+        Issue(kind="unsupported_claim", quote="matters most",
+              fix="This is acceptable as stated, so no change is needed; remove nothing.")]))
+    rep = session().scenarios[0]["report"]
+    assert rep["writer"] == "llm" and rep["critic_rounds"][0]["passed"]
