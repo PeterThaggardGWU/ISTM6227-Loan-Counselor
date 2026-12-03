@@ -250,9 +250,10 @@ def profile_summary(profile: dict) -> str:
     share = f" ({down / price:.1%})" if price and down is not None else ""
     debts = ", ".join(f"{d['name']} {money(d['monthly_payment'])}/month" for d in f.get("monthly_debts", [])) or "none"
     where = p.get("target_county_name") or (COUNTIES.get(p.get("target_county_fips"), ("", None))[1])
+    place = ", ".join(x for x in (where, p.get("target_state")) if x) or None
     return "\n".join([
-        f"- **Home:** {PROPERTY_TYPES.get(p.get('property_type'), p.get('property_type'))}, "
-        f"{given(where)}, {p.get('target_state', '')}; price {given(price, money)}, "
+        f"- **Home:** {PROPERTY_TYPES.get(p.get('property_type'), p.get('property_type'))} in "
+        f"{given(place)}; price {given(price, money)}, "
         f"down payment {given(down, money)}{share}; "
         f"{'FHA' if p.get('loan_type') == 'fha' else 'conventional'} loan",
         f"- **Money:** income {given(f.get('annual_income'), money)} a year, savings {given(f.get('savings'), money)}; "

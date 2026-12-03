@@ -149,3 +149,19 @@ def test_live_plain_english_what_if_and_intake(monkeypatch):
     assert changes == {"purchase.down_payment": 90000, "finances.remove_debt": "car loan"}
     assert got["finances"] == {"annual_income": 120000, "savings": 90000}
     assert got["purchase"]["purchase_price"] == 450000 and got["purchase"]["property_type"] == "townhouse"
+
+
+@pytest.mark.skipif(os.environ.get("RUN_LIVE_LLM") != "1", reason="spends API credit; set RUN_LIVE_LLM=1")
+def test_live_first_message_keeps_location_and_debts(monkeypatch):
+    """The 2026-12-03 miss: Haiku dropped the state, county and debts from this exact message."""
+    from navigator.intake.extractor import extract_profile
+    monkeypatch.setattr(config, "NAVIGATOR_LLM", "on")
+    got = extract_profile("I make about 120k a year and have 90k saved. I want a townhouse in Montgomery "
+                          "County, MD around 450k with 15% down. I pay $776 a month on my car with 18k "
+                          "left, and $250 on student loans.", {})
+    print("\nintake:", got)
+    assert got["purchase"]["target_state"] == "MD" and "Montgomery" in got["purchase"]["target_county_name"]
+    debts = {round(d["monthly_payment"]) for d in got["finances"]["monthly_debts"]}
+    assert debts == {776, 250}
+    car = next(d for d in got["finances"]["monthly_debts"] if round(d["monthly_payment"]) == 776)
+    assert car.get("balance") == 18000
