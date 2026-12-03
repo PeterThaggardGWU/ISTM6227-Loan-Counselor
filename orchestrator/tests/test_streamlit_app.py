@@ -283,8 +283,7 @@ def _demo_to_report(at):
 
 def test_report_shows_how_it_was_checked(app):
     _demo_to_report(app)
-    assert any(e.label.startswith("How this report was checked: written by the rule-based template, "
-                                  "passed the Critic first time") for e in app.expander)
+    assert any(e.label.startswith("How it was checked · written by template · passed the Critic first time") for e in app.expander)
 
 
 def test_a_draft_the_critic_sent_back_is_shown_with_its_fix(claude_app, monkeypatch):
@@ -293,8 +292,8 @@ def test_a_draft_the_critic_sent_back_is_shown_with_its_fix(claude_app, monkeypa
     monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: next(verdicts))
     at = claude_app
     _demo_to_report(at)
-    trail = next(e for e in at.expander if e.label.startswith("How this report was checked"))
-    assert "written by Claude, sent back 1 time by the Critic" in trail.label
+    trail = next(e for e in at.expander if e.label.startswith("How it was checked"))
+    assert "written by Claude · Critic sent it back 1×" in trail.label
     assert any("The draft it sent back" in c.value for c in at.caption)
     assert "Say what solid means." in _text(at) and "Your odds look solid." in _text(at)
 

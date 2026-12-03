@@ -39,7 +39,80 @@ CHAT_STYLE = """<style>
 .mrn-desk-head { font-weight: 700; font-size: 1.05rem; }
 .mrn-who { font-size: 0.78rem; color: #6b7280; margin-bottom: 2px; }
 .mrn-mini { font-size: 0.85rem; color: #6b7280; }
+.mrn-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.mrn-pill { background: #f3f4f6; border-radius: 999px; padding: 3px 10px; font-size: 0.9rem; color: #374151; }
+.mrn-why { margin: 4px 0 2px; font-size: 0.95rem; }
+.mrn-why b { color: #374151; }
+.mrn-help { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px 12px;
+            margin: 6px 0 4px; font-size: 0.95rem; }
+.mrn-flag { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px;
+            padding: 8px 12px; margin: 4px 0 8px; font-size: 0.95rem; }
+div[data-testid="stMetricValue"] { font-size: 1.5rem; }
+/* Two panes that scroll on their own; the page itself stays put. */
+.st-key-chat_pane, .st-key-side_pane { height: calc(100vh - 255px) !important; min-height: 380px; }
+.st-key-chat_pane_start, .st-key-side_pane_start { height: calc(100vh - 190px) !important; min-height: 380px; }
+.mrn-head { font-size: 1.35rem; font-weight: 700; margin: -2.2rem 0 0.2rem; }
+.mrn-pane-title { font-weight: 600; color: #374151; margin-bottom: 2px; }
+div[data-testid="stMetricLabel"] p { font-size: 0.85rem; }
 </style>"""
+
+
+# ── Short, scannable pieces ────────────────────────────────────────────────────
+
+def k(x) -> str:
+    """$120,000 -> $120k; $450,000 -> $450k; $1,026 -> $1,026."""
+    return "—" if x is None else f"${x / 1000:,.0f}k" if x >= 10_000 else f"${x:,.0f}"
+
+
+def profile_line(profile: dict) -> str:
+    """The borrower's situation as a row of pills (anything missing says so)."""
+    b, f, p = profile.get("borrower", {}), profile.get("finances", {}), profile.get("purchase", {})
+    debts = f.get("monthly_debts")
+    kind = ui.PROPERTY_TYPES.get(p.get("property_type"), p.get("property_type") or "home").split(" (")[0]
+    kind = {"Townhouse in a planned community": "townhouse (PUD)", "Townhouse owned as a condo unit":
+            "townhouse (condo)"}.get(kind, kind.lower())
+    price, down = p.get("purchase_price"), p.get("down_payment")
+    place = ", ".join(x for x in (p.get("target_county_name"), p.get("target_state")) if x)
+    pills = [
+        f"💵 {k(f.get('annual_income'))} income" if f.get("annual_income") else "💵 income ?",
+        f"🏦 {k(f.get('savings'))} saved" if f.get("savings") is not None else "🏦 savings ?",
+        f"🏠 {k(price)} {kind}" + (f", {down / price:.0%} down" if price and down is not None else ""),
+        "🧾 no debts" if debts == [] else
+        f"🧾 {len(debts)} debt{'s' if len(debts) > 1 else ''} · {k(sum(d['monthly_payment'] for d in debts))}/mo"
+        if debts else "🧾 debts ?",
+        f"📊 credit {b['credit_score']}" if b.get("credit_score") else "📊 credit ?",
+        f"📍 {place}" if place else "📍 where ?",
+    ]
+    if p.get("loan_type") == "fha":
+        pills.append("FHA loan")
+    return '<div class="mrn-line">' + "".join(f'<span class="mrn-pill">{x}</span>' for x in pills) + "</div>"
+
+
+def summary_card(case: dict, scen: dict, with_help: bool = True):
+    """The report at a glance: two answers, four numbers, why, and what helps most.
+    The full report and how it was checked are one click away."""
+    rep, d = scen["report"], scen["derived"]
+    lm, rk = scen.get("lender_match") or {}, scen.get("risk") or {}
+    ui.report_header(rep)
+    odds = lm.get("best_approval_probability")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Approval odds", f"{odds:.0%}" if odds is not None else "—")
+    c2.metric("Payment risk", (rk.get("tier") or "not assessed").capitalize() if rk.get("assessed", True)
+              else "Not assessed")
+    c3.metric("Debt-to-income", ui.pct(d.get("dti_pct")))
+    c4.metric("Payment / mo", ui.money(d.get("est_housing_payment")))
+    why = [w.split(" (")[0] for w in (rk.get("top_factors") or [])][:3]
+    if why:
+        st.markdown(f'<div class="mrn-why"><b>Biggest risk factors:</b> {", ".join(why).lower().capitalize()}</div>',
+                    unsafe_allow_html=True)
+    if with_help and scen["kind"] == "baseline" and case.get("suggestions"):
+        top = case["suggestions"][0]
+        effect = (top.get("suggestion") or {}).get("summary", "").split(": ", 1)[-1]
+        st.markdown(f'<div class="mrn-help">💡 <b>Helps most:</b> {top["label"]}'
+                    f'{" · " + effect if effect else ""}</div>', unsafe_allow_html=True)
+    with st.expander("Read the full report"):
+        st.markdown(rep["markdown"])
+    ui.review_trail(rep)
 
 
 # ── Who said what: the thread is rebuilt from the case file on every run ─────────
@@ -64,41 +137,34 @@ def bubble(who: str, name: str | None = None):
 
 def opening(view, profile: dict | None):
     with bubble(NAV, "Navigator"):
-        st.markdown("Hi! I'll show how ready you are for a mortgage: **can you get approved**, and **can you "
-                    "sustain the payments**. Then we can try changes together. A housing counselor checks "
-                    "anything risky, and signs off your plan at the end.")
+        st.markdown("Hi! I'll check **can you get approved** and **can you afford the payments**, then we'll "
+                    "try changes together.")
     typed = said(view.session_id)
     with bubble(YOU, "You"):
         if typed:
             st.markdown(typed[0])
-        else:
-            st.markdown("Here's my situation:")
         if profile:
-            st.markdown(ui.profile_summary(profile))
+            st.markdown(profile_line(profile), unsafe_allow_html=True)
 
 
 def agents_line(scen: dict, reused: bool) -> str:
     names = {"lender_match": "Lender Match", "risk": "Risk", "policy": "Policy"}
     ran = [names[a] for a in scen.get("rerun") or [] if a in names]
-    if not ran:
-        return "Only the explanation needed updating."
-    text = "Checked with " + ", ".join(ran)
     if reused:
-        text += " (Lender Match and Risk reused from the suggestion, which already scored this)"
-    return text + "."
+        return "reused the suggestion's scores"
+    return ("checked by " + ", ".join(ran)) if ran else "only the explanation changed"
 
 
 def report_card(view, scen: dict, latest: bool):
-    rep = scen["report"]
-    ui.report_header(rep)
+    case = view.case
     if latest:
-        with st.container(border=True):
-            st.markdown(rep["markdown"])
-        ui.review_trail(rep)
-    else:
-        with st.expander(f"Full report: {scen['label']}"):
-            st.markdown(rep["markdown"])
-            ui.review_trail(rep)
+        summary_card(case, scen)
+    else:                                     # earlier reports: one line, details on click
+        rep = scen["report"]
+        st.markdown(f"Approval **{ui.SIGNAL_TEXT.get(rep['approval_signal'], (rep['approval_signal'],))[0]}** · "
+                    f"Payments **{ui.SIGNAL_TEXT.get(rep['sustainability_signal'], (rep['sustainability_signal'],))[0]}**")
+        with st.expander("Open this report"):
+            summary_card(case, scen, with_help=False)
 
 
 def counselor_said(case: dict, scen_id: int) -> str | None:
@@ -122,11 +188,9 @@ def borrower_thread(view):
     if case:
         turns = next((e["detail"].get("turns", 0) for e in case["events"] if e["kind"] == "intake_complete"), 0)
         if turns:
-            with bubble(NAV, "Navigator · Intake"):
-                st.markdown(f"I needed {turns} more detail{'s' if turns > 1 else ''} before checking lenders "
-                            "and risk. Thanks, that's everything.")
-                for t in typed[1:]:
-                    st.caption(f"You said: “{t}”")
+            for t in typed[1:]:
+                with bubble(YOU, "You"):
+                    st.markdown(t)
 
         pending = pause and pause["type"] == "counselor_review"
         shown = [s for s in case["scenarios"] if s.get("report")
@@ -149,13 +213,12 @@ def borrower_thread(view):
                     st.markdown(note)
             if latest:
                 st.markdown('<div class="mrn-latest"></div>', unsafe_allow_html=True)
-            with bubble(NAV, f"Navigator · {'Your first report' if s['kind'] == 'baseline' else 'New report'}"):
-                st.markdown(f"**{s['label']}** · {agents_line(s, 'from_suggestion' in ev)}")
+            with bubble(NAV, f"Navigator · {s['label']} · {agents_line(s, 'from_suggestion' in ev)}"):
                 if ev.get("asked"):
                     ui.echo_what_if(case, {"scenario_id": s["id"]})
                 report_card(view, s, latest)
                 if latest and pause and pause["type"] == "report":
-                    ui.next_steps(view, case, pause)
+                    next_steps(view, case, pause)
 
     if view.ended:
         with bubble(YOU, "You"):
@@ -171,21 +234,19 @@ def borrower_thread(view):
         return
     if pause["type"] == "intake_questions" and pause["role"] == "borrower":
         with bubble(NAV, "Navigator · Intake"):
-            st.markdown("A few more details before I check lenders and risk:")
+            st.markdown("A few more details first:")
             if config.llm_enabled():                        # answered in the chat box below
                 st.markdown("\n".join(f"- {q['question']}" for q in pause["questions"]))
             else:                                           # answered in the form
                 ui.intake_panel(view, {**pause, "understood": None})
     elif pause["type"] == "counselor_review":
         with bubble(NAV, "Navigator"):
-            st.markdown("⏳ **Your report is with a housing counselor.** Something was flagged, so a person "
-                        "checks it before you see it. This keeps risky advice from reaching you unchecked.")
+            st.markdown("⏳ **A housing counselor is checking your report** before you see it.")
     elif pause["type"] == "counselor_signoff":
         with bubble(YOU, "You"):
             st.markdown("I'm done. What should I do next?")
         with bubble(NAV, "Navigator"):
-            st.markdown("⏳ **I've drafted your action plan, and a housing counselor is checking it** before "
-                        "it's final.")
+            st.markdown("⏳ **A housing counselor is checking your action plan.**")
 
 
 def chat_box(view):
@@ -207,19 +268,59 @@ def chat_box(view):
             reply(view, {"action": "what_if", "text": text})
 
 
+NEXT = ["💡 Suggestions", "✏️ My own what-if", "✅ Finish"]
+
+
+def next_steps(view, case, pause):
+    """What next, in one row: try a suggestion, your own what-if, or finish."""
+    options = NEXT if pause.get("suggestions") else NEXT[1:]
+    if pause.get("error") or st.session_state.get("what_if_problem"):
+        st.session_state.chat_next = "✏️ My own what-if"
+    if st.session_state.get("chat_next") not in options:
+        st.session_state.chat_next = options[0]
+    choice = st.segmented_control("What next?", options, key="chat_next")
+    if choice == "💡 Suggestions":
+        tried = {e["detail"]["from_suggestion"]: e["detail"]["scenario_id"] for e in case["events"]
+                 if e["kind"] == "ran_agents" and "from_suggestion" in e["detail"]}
+        for sug in pause["suggestions"]:
+            effect = (sug.get("summary") or "").split(": ", 1)[-1]
+            c_text, c_btn = st.columns([4, 1], vertical_alignment="center")
+            c_text.markdown(f"**{sug['label']}**  \n<span class='mrn-mini'>{effect}</span>", unsafe_allow_html=True)
+            if sug["number"] in tried:
+                c_btn.caption("✓ tried")
+            elif c_btn.button("Try", key=f"try_{sug['number']}", width="stretch",
+                              type="primary" if sug["number"] == 1 and not tried else "secondary"):
+                reply(view, {"action": "what_if", "suggestion": sug["number"]})
+    elif choice == "✏️ My own what-if":
+        if pause.get("error"):
+            st.error(pause["error"])
+        if config.llm_enabled():
+            st.caption("Type it in the box at the bottom, or change the numbers here:")
+        _what_if(view, case, pause)
+    else:
+        c1, c2 = st.columns(2)
+        if c1.button("I'm done: make my plan", type="primary", width="stretch"):
+            reply(view, {"action": "done"})
+        if c2.button("Stop here", width="stretch"):
+            reply(view, {"action": "give_up"})
+
+
+def _what_if(view, case, pause):
+    with st.container():
+        ui.what_if_form(view, case, pause)
+
+
 # ── The counselor's desk ───────────────────────────────────────────────────────
 
 def counselor_desk(view):
     pause = view.pause if view else None
     waiting = bool(pause and pause["role"] == "counselor" and not view.ended)
-    with st.container(border=True):
-        st.markdown(f'<div class="mrn-desk-head">{COUNSELOR} Counselor desk</div>'
-                    '<div class="mrn-mini">The human in the loop: a HUD-approved housing counselor</div>',
-                    unsafe_allow_html=True)
+    with st.container():                     # the pane around it has the border
+        st.markdown(f'<div class="mrn-desk-head">{COUNSELOR} Counselor desk</div>', unsafe_allow_html=True)
         if not view:
             st.caption("Sessions that need a person appear here.")
         elif waiting and pause["type"] == "counselor_review":
-            ui.counselor_review_panel(view, pause)          # opens with why it was flagged
+            review(view, pause)
         elif waiting and pause["type"] == "counselor_signoff":
             st.error("**Action plan waiting for your sign-off**")
             ui.signoff_panel(view, pause)
@@ -230,9 +331,9 @@ def counselor_desk(view):
             st.success("Signed off. Nothing waiting.")
         else:
             st.markdown("✓ Nothing waiting. The borrower has the next step.")
-        st.markdown('<div class="mrn-mini"><b>Steps in when:</b> payment risk is red · approval is red and '
-                    'risk unknown · the models are down · the Critic can\'t fix a report · Claude fails · and '
-                    'always to sign off the action plan.</div>', unsafe_allow_html=True)
+        st.caption("Steps in when something is flagged, and signs off every plan.",
+                   help="Flagged: payment risk is red · approval is red and risk unknown · the models are "
+                        "down · the Critic can't fix a report · Claude fails.")
         if view and view.case:
             history = [e for e in view.case["events"] if e["kind"] in ("escalated", "counselor_action")]
             if history:
@@ -244,12 +345,39 @@ def counselor_desk(view):
                         st.markdown(f"- {e['at'][11:16]} · {what}")
 
 
+def review(view, pause):
+    """A flagged report: why, the summary card, and the decision. Full report on a click."""
+    if pause.get("error"):
+        st.error(pause["error"])
+    reasons = "".join(f"<div>⚠️ {r}</div>" for r in pause.get("reasons") or [])
+    st.markdown(f'<div class="mrn-flag"><b>Check before the borrower sees it</b>{reasons}</div>',
+                unsafe_allow_html=True)
+    scen = ui.scenario(view.case, pause["scenario_id"])
+    summary_card(view.case, scen, with_help=False)
+    action = st.radio("Decision", ["approve", "annotate", "edit"], horizontal=True, key="review_action",
+                      format_func={"approve": "Approve", "annotate": "Approve with a note",
+                                   "edit": "Edit"}.get)
+    with st.form("review"):
+        note = st.text_input("Note" + (" (required)" if action == "annotate" else " (optional)"))
+        markdown = pause["report_markdown"]
+        if action == "edit":
+            markdown = st.text_area("Edit the report", pause["report_markdown"], height=300)
+        go = st.form_submit_button("Send to the borrower", type="primary")
+    if go:
+        if action == "annotate" and not note.strip():
+            st.warning("Add a note first.")
+            return
+        out = {"action": action, **({"note": note.strip()} if note.strip() else {}),
+               **({"markdown": markdown} if action == "edit" else {})}
+        ui.act(ui.navigator().reply, view.session_id, out)
+
+
 # ── The right-hand panel: counselor desk, case file, how it works ──────────────
 
 PANELS = ["Counselor desk", "Case file", "How it works"]
 
 
-def side_panel(view):
+def side_panel(view, pane_key: str = "side_pane"):
     """Half the page: the counselor's desk, the case file, or the diagram. It opens on the desk
     whenever a person is needed; otherwise it stays on what the user picked."""
     pause = view.pause if view else None
@@ -266,12 +394,13 @@ def side_panel(view):
               "Case file": "📁 Case file", "How it works": "🧭 How it works"}
     panel = st.segmented_control("Panel", options, key="panel", format_func=labels.get,
                                  label_visibility="collapsed", width="stretch")
-    if panel == "Case file":
-        case_panel(view)
-    elif panel == "How it works":
-        ui.graph_tab(view.case if view else None)
-    else:
-        counselor_desk(view)
+    with st.container(height=560, border=True, key=pane_key):
+        if panel == "Case file":
+            case_panel(view)
+        elif panel == "How it works":
+            ui.graph_tab(view.case if view else None)
+        else:
+            counselor_desk(view)
 
 
 def case_panel(view):
@@ -343,11 +472,10 @@ def agent_strip(view):
 
 # ── Start: pick a demo borrower or describe yourself ───────────────────────────
 
-def start_chat():
+def start_chat(input_box: bool = True):
     with bubble(NAV, "Navigator"):
-        st.markdown("Hi! I'll show how ready you are for a mortgage: **can you get approved**, and **can you "
-                    "sustain the payments**. Then we try changes together, and you leave with a plan a housing "
-                    "counselor has checked. No credit check, and I never approve or deny a loan.")
+        st.markdown("Hi! I'll check **can you get approved** and **can you afford the payments**, then we'll "
+                    "try changes together. No credit check.")
         names = [*ui.PERSONAS, ui.OWN_NUMBERS]
         pick = st.selectbox("Start with a demo borrower, or your own numbers", names,
                             names.index(ui.DEFAULT_PERSONA),
@@ -357,10 +485,15 @@ def start_chat():
             ui.start_form()
         else:
             persona = ui.PERSONAS[pick]
-            st.caption(f"Demo persona (fictional). {persona['shows']}")
-            st.markdown(ui.profile_summary(persona["profile"]))
+            st.markdown(profile_line(persona["profile"]), unsafe_allow_html=True)
+            st.caption(f"Demo borrower (fictional): {persona['shows']}")
             if st.button("Start with this borrower", type="primary"):
                 ui.act(ui.navigator().start, copy.deepcopy(persona["profile"]))
+    if input_box:
+        start_input()
+
+
+def start_input():
     if config.llm_enabled():
         text = st.chat_input("Or tell me about your situation in your own words…")
         if text:
@@ -371,11 +504,12 @@ def start_chat():
                       disabled=True)
 
 
-def scroll_to_latest():
+def scroll_to_latest(selector: str = ".mrn-latest"):
+    """Scroll the chat pane (not the page) to the newest report or the end of the conversation.
+    The new content may render a moment after this script, so it retries for about 1.5 s."""
     import streamlit.components.v1 as components
-    # the new report may render a moment after this script, so try for a second and a half
     components.html("<script>let n = 0; const go = () => {"
-                    "const all = window.parent.document.querySelectorAll('.mrn-latest');"
+                    f"const all = window.parent.document.querySelectorAll('{selector}');"
                     "const el = all[all.length - 1];"
                     "if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});"
                     "else if (n++ < 15) setTimeout(go, 100); }; setTimeout(go, 150);</script>", height=0)
@@ -384,9 +518,10 @@ def scroll_to_latest():
 # ── Page ───────────────────────────────────────────────────────────────────────
 
 def main():
-    st.set_page_config(page_title="Mortgage Readiness Navigator", layout="wide")
+    st.set_page_config(page_title="Mortgage Readiness Navigator", layout="wide",
+                       initial_sidebar_state="collapsed")
     st.html(ui.STYLE + CHAT_STYLE)
-    st.title("Mortgage Readiness Navigator")
+    st.markdown('<div class="mrn-head">🧭 Mortgage Readiness Navigator</div>', unsafe_allow_html=True)
     ui.sidebar()
     if st.session_state.get("flash"):
         st.error(st.session_state.pop("flash"))
@@ -397,20 +532,27 @@ def main():
     if view:
         ui.stepper(ui.stage(view))
         agent_strip(view)
-    left, right = st.columns(2, gap="large")
+    left, right = st.columns(2, gap="medium")
+    suffix = "" if view else "_start"
     with left:
-        st.markdown(f"##### {YOU} Borrower: the customer")
+        st.markdown(f'<div class="mrn-pane-title">{YOU} Borrower: the customer</div>', unsafe_allow_html=True)
+        with st.container(height=560, border=True, key=f"chat_pane{suffix}"):
+            if view:
+                borrower_thread(view)
+                st.markdown('<div class="mrn-end"></div>', unsafe_allow_html=True)
+            else:
+                start_chat(input_box=False)
         if view:
-            borrower_thread(view)
             chat_box(view)
         else:
-            start_chat()
+            start_input()
     with right:
-        side_panel(view)
+        side_panel(view, pane_key=f"side_pane{suffix}")
 
     turn = (view.session_id, (view.pause or {}).get("type"), len((view.case or {}).get("events", []))) if view else None
-    if turn and st.session_state.get("chat_turn") not in (None, turn):
-        scroll_to_latest()
+    if turn and st.session_state.get("chat_turn") != turn:
+        # a report: show its top; anything else (a question, a wait, the plan): show the end
+        scroll_to_latest(".mrn-latest" if (view.pause or {}).get("type") == "report" else ".mrn-end")
     st.session_state.chat_turn = turn
 
 
