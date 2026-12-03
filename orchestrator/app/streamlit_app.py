@@ -507,11 +507,11 @@ def suggestions_panel(view, case, pause):
              if e["kind"] == "ran_agents" and "from_suggestion" in e["detail"]}
     for s in items:
         with st.container(border=True):
-            c_text, c_btn = st.columns([5, 1])
+            c_text, c_btn = st.columns([3, 1], vertical_alignment="center")
             c_text.markdown(f"**{s['number']}. {s['label']}**  \n{s['summary'].split(': ', 1)[-1] if s.get('summary') else ''}")
             if s["number"] in tried:
                 c_btn.caption(f"Tried: scenario {tried[s['number']]}")
-            elif c_btn.button("Try this", key=f"suggestion_{s['number']}",
+            elif c_btn.button("Try this", key=f"suggestion_{s['number']}", width="stretch",
                               type="primary" if not tried and s["number"] == 1 else "secondary"):
                 act(navigator().reply, view.session_id, {"action": "what_if", "suggestion": s["number"]})
 
@@ -978,4 +978,5 @@ def main():
             signoff_panel(view, pause)
 
 
-main()
+if __name__ == "__main__":      # `streamlit run` runs it; app/chat_app.py imports its parts
+    main()
