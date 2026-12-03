@@ -1,4 +1,5 @@
 # Orchestrator: exact package versions (pip freeze), Python 3.12. Install from this folder:
+# (pywin32 is Windows-only, so it carries a platform marker; keep it when refreezing.)
 #   pip install -r requirements.txt
 # To change a dependency, edit requirements.in, reinstall, then refresh with pip freeze.
 # After freezing, change the two editable lines back to `-e ../shared` and `-e .`;
@@ -90,7 +91,7 @@ pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
-pywin32==312
+pywin32==312 ; sys_platform == "win32"
 PyYAML==6.0.4
 referencing==0.37.0
 requests==2.34.2

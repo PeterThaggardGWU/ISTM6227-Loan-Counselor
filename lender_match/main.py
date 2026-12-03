@@ -166,7 +166,12 @@ async def health() -> HealthResponse:
     summary="Get lender recommendations for a borrower profile",
     tags=["Recommendations"],
 )
-async def recommend(profile: BorrowerProfile) -> RecommendResponse:
+def recommend(profile: BorrowerProfile) -> RecommendResponse:
+    # Plain `def`, not `async def`: scoring is blocking CPU work, so FastAPI runs each call in
+    # its thread pool and requests are served side by side. As `async def` it ran on the event
+    # loop and requests queued: 5 at once took as long as 5 in a row (the orchestrator's
+    # parallel stage and scenario fan-out send several at once). Scoring only reads the
+    # loaded artifacts, so concurrent calls are safe (tests/test_service.py checks it).
     """
     Core recommendation endpoint.
 
@@ -269,7 +274,7 @@ async def recommend(profile: BorrowerProfile) -> RecommendResponse:
     summary="List lenders active in a state",
     tags=["Exploration"],
 )
-async def list_lenders(
+def list_lenders(                     # plain def: pandas work runs in the thread pool
     state_code: str,
     county_code: Optional[str] = Query(
         default=None,

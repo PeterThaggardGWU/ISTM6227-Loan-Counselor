@@ -22,6 +22,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
 from navigator.graph import build_graph
+from navigator.llm.usage import totals
 from sample_profiles import DEFAULT_PERSONA, PERSONAS
 
 
@@ -48,6 +49,11 @@ def show(out):
         print("Scenarios:")
         for s in case["scenarios"]:
             print(" ", scenario_line(s))
+        use = totals(case)
+        if use["calls"]:
+            print(f"Claude: {use['calls']} calls, input {use['input_tokens']:,} new + "
+                  f"{use['cache_read_tokens']:,} cached + {use['cache_write_tokens']:,} cache-write, "
+                  f"output {use['output_tokens']:,}")
 
 
 def scenario_line(s: dict) -> str:

@@ -11,20 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from navigator import config  # noqa: E402
 from navigator.graph import build_graph  # noqa: E402
-from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD  # noqa: E402
+from sample_profiles import OFFLINE_SETTINGS, TOWNHOUSE_MONTGOMERY_PUD  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    monkeypatch.setattr(config, "LENDER_MATCH_URL", "")
-    monkeypatch.setattr(config, "RISK_URL", "")
-    monkeypatch.setattr(config, "POLICY_URL", "")
-    monkeypatch.setattr(config, "ASSUMED_RATE_PCT", 6.5)
-    monkeypatch.setattr(config, "PROPERTY_TAX_RATE_PCT", 1.0)
-    monkeypatch.setattr(config, "INSURANCE_RATE_PCT", 0.5)
-    monkeypatch.setattr(config, "INSURANCE_RATE_CONDO_PCT", 0.15)
-    monkeypatch.setattr(config, "MI_RATE_PCT", None)          # rate-card estimate
-    monkeypatch.setattr(config, "NAVIGATOR_LLM", "off")
+    for key, value in OFFLINE_SETTINGS.items():                # stand-ins, no LLM, fixed rates
+        monkeypatch.setattr(config, key, value)
     monkeypatch.setattr(config, "NARRATIVE_MAX_WORDS", 250)   # tests assume the default, not your .env
 
 

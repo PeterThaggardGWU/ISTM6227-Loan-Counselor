@@ -111,3 +111,23 @@ def test_lenders_endpoint_lists_the_biggest_first(client):
     r = client.get("/lenders/md?limit=3").json()
     counts = [x["n_applications"] for x in r["lenders"]]
     assert r["state"] == "MD" and r["count"] == 3 and counts == sorted(counts, reverse=True)
+
+
+# --- concurrency: the orchestrator sends several requests at once -----------------------------
+
+def test_blocking_endpoints_run_in_the_thread_pool():
+    """`async def` would run scoring on the event loop and queue every concurrent request."""
+    import inspect
+    import main
+    assert not inspect.iscoroutinefunction(main.recommend)
+    assert not inspect.iscoroutinefunction(main.list_lenders)
+
+
+def test_concurrent_requests_give_the_same_answers_as_one_at_a_time(client):
+    from concurrent.futures import ThreadPoolExecutor
+    bodies = [{**MD, "income": i, "debt_to_income_ratio": d}
+              for i, d in [(90_000, 45), (120_000, 43.5), (150_000, 38), (200_000, 30), (75_000, 50)]]
+    one_by_one = [client.post("/recommend", json=b).json()["recommendations"] for b in bodies]
+    with ThreadPoolExecutor(5) as pool:
+        together = list(pool.map(lambda b: client.post("/recommend", json=b).json()["recommendations"], bodies))
+    assert together == one_by_one

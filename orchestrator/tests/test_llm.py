@@ -130,3 +130,75 @@ def test_live_session_with_claude(session, monkeypatch):
     print("\n" + rep["markdown"] + f"\n\nwriter={rep['writer']} fallback={rep['fallback_reason']} "
           f"critic_rounds={rep['critic_rounds']}")
     assert rep["writer"] == "llm", rep["fallback_reason"]
+
+
+@pytest.mark.skipif(os.environ.get("RUN_LIVE_LLM") != "1", reason="spends API credit; set RUN_LIVE_LLM=1")
+def test_live_plain_english_what_if_and_intake(monkeypatch):
+    """M2 with real Claude: the Montgomery what-if and a first description become the right fields."""
+    from mrn_shared import BorrowerProfile
+    from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD
+
+    from navigator.intake.extractor import changes_dict, extract_profile, parse_what_if
+    monkeypatch.setattr(config, "NAVIGATOR_LLM", "on")
+    prof = BorrowerProfile.model_validate(TOWNHOUSE_MONTGOMERY_PUD)
+    with client.track() as calls:
+        changes = changes_dict(parse_what_if("what if I put 20% down and pay off the car?", prof))
+        got = extract_profile("I make about 120k and have 90k saved. Looking at a $450K townhouse in "
+                              "Montgomery County, MD, not sure if it's a condo.", {})
+    print("\nwhat-if:", changes, "\nintake:", got, "\nusage:", calls)
+    assert changes == {"purchase.down_payment": 90000, "finances.remove_debt": "car loan"}
+    assert got["finances"] == {"annual_income": 120000, "savings": 90000}
+    assert got["purchase"]["purchase_price"] == 450000 and got["purchase"]["property_type"] == "townhouse"
+
+
+@pytest.mark.skipif(os.environ.get("RUN_LIVE_LLM") != "1", reason="spends API credit; set RUN_LIVE_LLM=1")
+def test_live_first_message_keeps_location_and_debts(monkeypatch):
+    """The 2026-12-03 miss: Haiku dropped the state, county and debts from this exact message."""
+    from navigator.intake.extractor import extract_profile
+    monkeypatch.setattr(config, "NAVIGATOR_LLM", "on")
+    got = extract_profile("I make about 120k a year and have 90k saved, credit score about 715. I want a "
+                          "townhouse in Montgomery County, MD around 450k with 15% down. I pay $776 a month "
+                          "on my car with 18k left, and $250 on student loans.", {})
+    print("\nintake:", got)
+    assert got["borrower"]["credit_score"] == 715
+    assert got["purchase"]["target_state"] == "MD" and "Montgomery" in got["purchase"]["target_county_name"]
+    debts = {round(d["monthly_payment"]) for d in got["finances"]["monthly_debts"]}
+    assert debts == {776, 250}
+    car = next(d for d in got["finances"]["monthly_debts"] if round(d["monthly_payment"]) == 776)
+    assert car.get("balance") == 18000
+
+
+# --- fixes from the 2026-12-03 live run ----------------------------------------------------------
+
+def test_an_answer_without_debts_keeps_the_debts_given_earlier(monkeypatch):
+    from navigator.intake import extractor
+    from navigator.intake.extractor import DebtDraft, ProfileDraft
+    from navigator.intake.node import merge
+    first = extractor._draft_to_nested(ProfileDraft(monthly_debts=[DebtDraft(name="car loan", monthly_payment=776)]))
+    answer = extractor._draft_to_nested(ProfileDraft(property_type="townhouse_pud", monthly_debts=[]))
+    assert merge(first, answer)["finances"]["monthly_debts"] == [{"name": "car loan", "monthly_payment": 776.0}]
+
+
+def test_claude_is_not_given_placeholder_guidelines_to_cite(session, monkeypatch):
+    seen = []
+
+    def writer(output, **kwargs):
+        seen.append(kwargs["user"])
+        return NarrativeDraft(paragraphs=["Short and clear."])
+
+    monkeypatch.setattr("navigator.explainer.writer.structured", writer)
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    rep = session().scenarios[0]["report"]                       # Policy is the stand-in here
+    assert '"guidelines": []' in seen[0] and rep["writer"] == "llm"
+    assert "Placeholder" in rep["markdown"]                       # the template still lists them, labelled
+
+
+def test_a_long_draft_is_trimmed_to_whole_paragraphs_not_rejected(session, monkeypatch):
+    from navigator.explainer.node import fit_to_limit
+    long = ["word " * 120, "", "more " * 120, "", "extra " * 60]
+    assert fit_to_limit(long, 250) == ["word " * 120, "", "more " * 120]
+    monkeypatch.setattr("navigator.explainer.writer.structured",
+                        lambda o, **k: NarrativeDraft(paragraphs=[p for p in long if p]))
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    rep = session().scenarios[0]["report"]
+    assert rep["writer"] == "llm" and rep["critic_rounds"][0]["passed"]

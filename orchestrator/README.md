@@ -142,6 +142,7 @@ cp .env.example .env               # then edit .env
 python -m pytest                   # 135 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
 python scripts/demo.py             # one session: PUD/condo question, baseline, a what-if, done, sign-off
 python scripts/demo.py --list      # the demo personas; run one with --persona fha (--rounds 0: baseline only)
+python scripts/evaluate.py         # every persona, offline: writes eval/results/<date>-offline.md (--live: real services)
 streamlit run app/streamlit_app.py # demo UI in the browser: borrower and counselor views (below)
 python scripts/draw_graph.py       # writes docs/graph.mmd and docs/graph.png
 langgraph dev                      # opens LangGraph Studio in the browser
@@ -173,7 +174,7 @@ and set `LENDER_MATCH_URL`, `RISK_URL` and `POLICY_URL` in `.env`. Studio needs 
   - *Use stand-ins for services that aren't running* (on): a service that doesn't answer
     its `/health` check is replaced by its stand-in. Off: its URL is kept, so the call
     fails and the report says "not assessed" (demo step 6).
-  - *Claude writes the explanation*: enabled only when `ANTHROPIC_API_KEY` is set
+  - *Use Claude*: enabled only when `ANTHROPIC_API_KEY` is set
     before starting the app. It starts where `NAVIGATOR_LLM` in `.env` says (`on`, or
     `auto` with a key: on; `off`: off) and can be flipped during a session. On, each
     report costs a few Claude calls.

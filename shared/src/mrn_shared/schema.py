@@ -238,6 +238,9 @@ class CriticRound(BaseModel):
     passed: bool
     fixes: list[str] = Field(default_factory=list)
     reviewer: Literal["rules", "rules+llm"] = "rules"
+    writer: Optional[Literal["template", "llm"]] = None
+    narrative: list[str] = Field(default_factory=list,
+                                 description="The explanation paragraphs this pass reviewed (to show a rejected draft)")
 
 
 class Report(BaseModel):

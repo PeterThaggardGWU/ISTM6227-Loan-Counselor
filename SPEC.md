@@ -192,11 +192,11 @@ As of December 3, 2026 (branch `feat/policy-rag`). Paths are under
 | Failed branch → "not assessed" | **Partial**: exceptions and timeouts (`SPECIALIST_TIMEOUT_S`, 30 s) give "unavailable", and Policy reports a failed call as unavailable; Lender Match and Risk still catch HTTP errors and return **stand-in numbers** (B7) | `core/specialists.py`, `agents/` |
 | Escalation to a counselor before the borrower sees a report | **Done**: red sustainability, red approval with risk not assessed, both models unavailable, an LLM refusal, or a draft that fails the Critic after `MAX_REVISIONS` | `core/escalation.py`, `human/counselor.py` |
 | Stop on "no material change"; action plan; counselor sign-off | **Done** (M5) | `core/stopping.py`, `stop/`, `human/counselor.py` |
-| Streamlit demo UI | **Partial** (M6): borrower, counselor and case-file tabs; suggestions with "Try this"; persona picker, graph tab, Claude switch and "Use stand-ins" switch (2026-12-03); no chat box yet | `app/streamlit_app.py`, `sessions.py` |
+| Streamlit demo UI | **Partial** (M6): borrower, counselor and case-file tabs; suggestions with "Try this"; persona picker, graph tab, Claude switch, "Use stand-ins" switch and plain-English input (2026-12-03) | `app/streamlit_app.py`, `sessions.py` |
 | Demo personas and runner | **Done** (M1, 2026-12-03): six personas in `PERSONAS`; `demo.py --persona/--rounds/--list`; `tests/test_personas.py` | `scripts/sample_profiles.py`, `scripts/demo.py` |
-| Monotonicity tests | **Missing**: `suggest/effect.py` records anything a lever made worse (`worse`), but no test asserts the direction | — |
-| Multi-round persona evaluation and metrics | **Missing** (M7) | — |
-| Prompt caching, token usage on the case file | **Missing** | `llm/client.py` |
+| Monotonicity tests | **Done** (2026-12-03): every persona, stand-ins and real models | `navigator/monotonicity.py`, `tests/test_monotonicity.py` |
+| Multi-round persona evaluation and metrics | **Done** (M7, 2026-12-03): 10 personas, results in `eval/results/` | `scripts/evaluate.py` |
+| Prompt caching, token usage on the case file | **Done** (2026-12-03) | `llm/client.py`, `llm/usage.py` |
 | Several target areas side by side | **Missing** (stretch) | — |
 | Lender Match over MCP | Not needed: HTTP works; MCP servers exist for Claude Desktop | — |
 
@@ -285,9 +285,11 @@ services up; tests assert each persona's expected signals using stand-ins
   trait); bounds come from the schema validators (credit score 300–850, no
   negatives, down payment ≤ savings and ≤ price); a what-if that changes
   nothing is refused.
-- Not done: echoing what was understood. The parsed label becomes the
-  scenario's name in the report heading, nothing more. The Streamlit UI has
-  no free-text box.
+- In the UI (2026-12-03): plain-English start, Intake answers and what-ifs when
+  "Use Claude" is on, with "What I have so far" during Intake and "You asked …
+  I understood …" after a what-if. The echo is in the app and the case file
+  (`ran_agents.asked`), not in the report text, so the Critic's number check
+  isn't fed the borrower's own numbers.
 
 **Goal:** the borrower can type in plain English, both at intake and for what-ifs.
 
@@ -472,11 +474,11 @@ published), the no-change prompt, and the final report for `done` and `give_up`.
   sign-off. Case file tab: every scenario side by side and the event log.
 - Added 2026-12-03: Start screen with a persona picker (or "Enter my own
   numbers"); Graph tab drawn offline from the compiled graph (Graphviz in the
-  browser, so `graph.png` isn't needed); "Claude writes the explanation" switch
+  browser, so `graph.png` isn't needed); "Use Claude" switch
   (enabled when `ANTHROPIC_API_KEY` is set; starts where `NAVIGATOR_LLM` says); "Use stand-ins for services that
   aren't running" switch (off: the report says "not assessed", demo step 6).
-- Missing: chat box for plain-language answers and what-ifs (needs M2), Explainer
-  model choice. `tests/test_streamlit_app.py` covers the session and the new parts.
+- Added the same day: plain-English boxes (start, Intake answers, what-ifs) when
+  Claude is on, with the echo. Missing: Explainer model choice. `tests/test_streamlit_app.py` covers the session and the new parts.
 
 **Goal:** the whole demo runs in a Streamlit app; the team decided against
 demoing in LangGraph Studio. Build the skeleton early (right after M1) and add
@@ -518,8 +520,13 @@ those offline).
 
 ### M7 (P1) — Persona evaluation harness
 
-**Status: not started.** There is no `orchestrator/eval/` yet. Each Critic pass
-is already recorded on the draft (`critic_rounds`), which the harness can read.
+**Status: done (2026-12-03), in a lighter shape.** `scripts/evaluate.py` runs the
+ten personas in `scripts/sample_profiles.py: PERSONAS` (no separate
+`eval/personas/` folder) and writes `eval/results/<date>-<mode>.md` and `.json`.
+Offline (stand-ins, fixed rates) takes about 2 s; `--live` uses the configured
+services and Claude when it's on. Latency compares the three specialist calls one
+after another vs in parallel. Not done: 40–60 personas, Claude-based refusal
+personas beyond the "am I approved?" probe.
 
 - `orchestrator/eval/personas/`: start with the M1 personas plus enough to make
   10; the proposal targets 40–60. Each persona: profile, scripted what-ifs,

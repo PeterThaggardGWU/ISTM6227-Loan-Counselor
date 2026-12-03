@@ -30,7 +30,8 @@ def critic(state):
                 flags.append(f"Critic LLM review unavailable ({e}); rules only")
 
     passed = not fixes
-    report.critic_rounds.append(CriticRound(passed=passed, fixes=fixes, reviewer=reviewer))
+    report.critic_rounds.append(CriticRound(passed=passed, fixes=fixes, reviewer=reviewer,
+                                            writer=report.writer, narrative=list(report.narrative)))
     report.critic_notes = fixes
     if not passed:
         case.log("critic_failed", scenario_id=scen.id, fixes=fixes)
