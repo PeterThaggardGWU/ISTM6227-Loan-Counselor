@@ -1,0 +1,48 @@
+{
+ "cutoffs": {
+  "low_below": 0.005,
+  "elevated_from": 0.02
+ },
+ "rule": "low if p < low_below; elevated if p >= elevated_from; moderate otherwise (p = final probability)",
+ "test": [
+  {
+   "tier": "low",
+   "share_of_loans": 0.4131,
+   "event_rate": 0.00228,
+   "mean_probability": 0.00256,
+   "share_of_events": 0.063
+  },
+  {
+   "tier": "moderate",
+   "share_of_loans": 0.3725,
+   "event_rate": 0.01215,
+   "mean_probability": 0.01042,
+   "share_of_events": 0.3023
+  },
+  {
+   "tier": "elevated",
+   "share_of_loans": 0.2144,
+   "event_rate": 0.04433,
+   "mean_probability": 0.0468,
+   "share_of_events": 0.6347
+  }
+ ],
+ "test_note": "test-period vintages scored with the final calibration, whose intercept was fitted on these same loans (mean matches by construction; the spread across tiers does not)",
+ "validation_with_validation_calibration": [
+  {
+   "tier": "low",
+   "share_of_loans": 0.587,
+   "event_rate": 0.00188
+  },
+  {
+   "tier": "moderate",
+   "share_of_loans": 0.2892,
+   "event_rate": 0.01055
+  },
+  {
+   "tier": "elevated",
+   "share_of_loans": 0.1238,
+   "event_rate": 0.03981
+  }
+ ]
+}

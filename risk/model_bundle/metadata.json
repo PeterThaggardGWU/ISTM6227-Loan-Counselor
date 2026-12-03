@@ -1,0 +1,220 @@
+{
+ "experiment": "phase6_h24",
+ "created": "2026-11-29T13:39:47",
+ "question": "Probability that a not-yet-made loan becomes 90+ days delinquent or leaves through a foreclosure-track exit within its first 24 monthly payments.",
+ "horizon_months": 24,
+ "event": "D90+ or foreclosure-track zero-balance exit (codes 02, 03, 09, 15)",
+ "label_rules": "window = loan ages 1..H from the first payment; paid off / repurchased before H without the event = 0; data ending before H with no event = dropped (SPEC \u00a715.3)",
+ "population": {
+  "loan_purpose": [
+   "P"
+  ],
+  "occupancy": [
+   "P"
+  ],
+  "num_units": [
+   1,
+   4
+  ],
+  "max_entry_age": 6,
+  "current_at_entry": true,
+  "portfolio_holdout_excluded": true,
+  "source": "Fannie Mae Single-Family Loan Performance data"
+ },
+ "splits_by_origination_month": {
+  "train": {
+   "first": "2010-01",
+   "last": "2014-12"
+  },
+  "validation": {
+   "first": "2017-01",
+   "last": "2018-02"
+  },
+  "test": {
+   "first": "2021-11",
+   "last": "2024-02"
+  },
+  "crisis_stress": {
+   "first": "2005-01",
+   "last": "2008-12"
+  },
+  "covid_stress": {
+   "first": "2018-03",
+   "last": "2021-10"
+  }
+ },
+ "label_blackout": {
+  "first": "2020-04",
+  "last": "2021-12"
+ },
+ "data_end": "2026-03",
+ "model": {
+  "type": "LightGBM binary",
+  "features": [
+   "fico_min",
+   "dti",
+   "orig_ltv",
+   "orig_cltv",
+   "log_orig_upb",
+   "num_borrowers",
+   "num_units",
+   "orig_term",
+   "pmms30_orig",
+   "unemp_rate_orig",
+   "unemp_chg_12m_orig",
+   "hpi_chg_12m_orig",
+   "property_type",
+   "first_time_buyer",
+   "state"
+  ],
+  "trees": 205,
+  "params": {
+   "learning_rate": 0.05,
+   "num_leaves": 15,
+   "min_data_in_leaf": 1000,
+   "feature_fraction": 0.8,
+   "bagging_fraction": 0.8,
+   "lambda_l2": 1.0
+  },
+  "monotone": {
+   "fico_min": -1,
+   "dti": 1,
+   "orig_ltv": 1,
+   "orig_cltv": 1
+  },
+  "feature_families": [
+   "orig_borrower",
+   "orig_market"
+  ],
+  "variant": "2: borrower profile + market conditions at origination (D-057)"
+ },
+ "metrics_validation_calibration": {
+  "validation": {
+   "rows": 1116940.0,
+   "positives": 10140.0,
+   "event_rate": 0.009078,
+   "mean_p": 0.009078,
+   "roc_auc": 0.826699,
+   "pr_auc": 0.045186,
+   "pr_auc_lift": 4.977335,
+   "brier": 0.008813,
+   "brier_skill": 0.020319
+  },
+  "test": {
+   "rows": 1947069.0,
+   "positives": 29158.0,
+   "event_rate": 0.014975,
+   "mean_p": 0.008784,
+   "roc_auc": 0.798345,
+   "pr_auc": 0.054705,
+   "pr_auc_lift": 3.653002,
+   "brier": 0.014504,
+   "brier_skill": 0.016762
+  },
+  "crisis_stress": {
+   "rows": 1661710.0,
+   "positives": 40508.0,
+   "event_rate": 0.024377,
+   "mean_p": 0.014699,
+   "roc_auc": 0.831879,
+   "pr_auc": 0.115911,
+   "pr_auc_lift": 4.75489,
+   "brier": 0.022726,
+   "brier_skill": 0.044435
+  },
+  "covid_stress": {
+   "rows": 4215523.0,
+   "positives": 131904.0,
+   "event_rate": 0.03129,
+   "mean_p": 0.008251,
+   "roc_auc": 0.755795,
+   "pr_auc": 0.09092,
+   "pr_auc_lift": 2.905728,
+   "brier": 0.030259,
+   "brier_skill": 0.001724
+  }
+ },
+ "metrics_test_final_calibration": {
+  "rows": 1947069.0,
+  "positives": 29158.0,
+  "event_rate": 0.014975,
+  "mean_p": 0.014975,
+  "roc_auc": 0.798345,
+  "pr_auc": 0.054705,
+  "pr_auc_lift": 3.653002,
+  "brier": 0.014472,
+  "brier_skill": 0.018892,
+  "log_loss": 0.06903
+ },
+ "calibration_note": "Reported metrics use Platt fitted on validation only. The exported intercept was then re-fitted on the test-period vintages (odds x1.742) so that probabilities match the most recent complete experience (option B, D-057). There is no held-out check of the re-fitted level beyond a year split inside the test period (reports/phase6/SUMMARY.md). Risk levels move with the economy: prefer tiers and relative wording to exact percentages.",
+ "git": {
+  "commit": "0f5d2c050ebf555a71f2c0a50338c12cf245fd42",
+  "dirty": false
+ },
+ "versions": {
+  "python": "3.12.15",
+  "lightgbm": "4.7.0",
+  "numpy": "2.5.4",
+  "pandas": "3.0.6"
+ },
+ "input_notes": {
+  "borrower_fico": "The borrower's representative FICO credit score used to underwrite the loan (300-850; with three bureau scores the middle one, with two the lower). Leave empty if unknown.",
+  "coborrower_fico": "Same for the co-borrower; empty if there is none. The model uses the lower of the two.",
+  "dti": "BACK-END debt-to-income ratio in whole percent: ALL monthly debt payments, INCLUDING the full proposed housing payment (principal, interest, property tax, homeowner's insurance, mortgage insurance, HOA dues), divided by gross (pre-tax) monthly income, x 100. Not the front-end (housing-only) ratio. Training range 1-64.",
+  "ltv": "Loan-to-value in whole percent: first-mortgage amount / the lower of purchase price and appraised value x 100. A bigger down payment lowers it.",
+  "cltv": "Combined LTV in whole percent: (first mortgage + any second mortgage or HELOC drawn at purchase) / value x 100. Equal to ltv when there is no second loan; never below ltv.",
+  "loan_amount": "First-mortgage amount in US dollars (> 0).",
+  "num_borrowers": "Number of borrowers on the note (1, 2, ...).",
+  "num_units": "Number of units in the property, 1-4.",
+  "loan_term_months": "Loan term in months: 360 (30-year), 240, 180 (15-year), ...",
+  "property_type": "SF single-family detached, PU planned unit development, CO condominium, CP co-op, MH manufactured home.",
+  "first_time_buyer": "Y or N, as Fannie Mae defines it: no ownership interest in a residence in the last three years.",
+  "state": "Two-letter USPS code of the property's state (50 states, DC, PR). Used by the model, but never shown as a reason (D-044).",
+  "pmms30": "Freddie Mac PMMS 30-year fixed rate, percent: the average of the weekly values in the scoring month. Training used the origination month's average; for a borrower scored today, use the latest month (external_latest.json).",
+  "unemp_rate": "BLS LAUS seasonally adjusted unemployment rate of the property's state, percent, for the month two months before the scoring month (publication lag).",
+  "unemp_chg_12m": "That rate minus the same state's rate 12 months earlier, in percentage points.",
+  "hpi_chg_12m": "FHFA all-transactions house price index (quarterly, not seasonally adjusted) of the state: index(quarter containing the month five months before scoring) / index(12 months earlier) - 1, as a fraction (0.05 = +5%).",
+  "missing_values": "Any numeric input may be empty; the model treats missing as it did in training (rare there). Prefer real values: a missing FICO or DTI makes the score much less informative.",
+  "scope": "Conventional (Fannie Mae) purchase loans for a principal residence, 1-4 units. Not FHA, VA, refinance or investor loans."
+ },
+ "reports": [
+  "reports/phase6/SUMMARY.md",
+  "reports/phase6_h24/REPORT.md",
+  "reports/phase6_h24/MODELS.md"
+ ],
+ "out_of_training_range_today": {
+  "note": "Tree models are flat outside the training range: a value beyond it scores like the nearest edge. Listed: latest external values (external_latest.json) outside the range of the training loans.",
+  "pmms30_orig": {
+   "train_range": [
+    3.3450000286102295,
+    5.0980000495910645
+   ],
+   "values_outside": 1,
+   "of": 1
+  },
+  "unemp_rate_orig": {
+   "train_range": [
+    2.5999999046325684,
+    17.0
+   ],
+   "values_outside": 2,
+   "of": 52
+  },
+  "unemp_chg_12m_orig": {
+   "train_range": [
+    -3.5,
+    4.599999904632568
+   ],
+   "values_outside": 0,
+   "of": 52
+  },
+  "hpi_chg_12m_orig": {
+   "train_range": [
+    -0.1949809044599533,
+    0.2163093239068985
+   ],
+   "values_outside": 0,
+   "of": 52
+  }
+ }
+}

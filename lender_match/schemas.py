@@ -9,6 +9,17 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+# HMDA reports applicant income in THOUSANDS of dollars, and the models were trained on
+# that column as-is (01_preprocess.py; data/feature_stats.parquet: income p99 = 690).
+# The API takes dollars, so main.profile_to_dict() divides by this before scoring. (B1)
+HMDA_INCOME_UNIT = 1000.0
+
+
+def income_for_model(annual_income_dollars: float) -> float:
+    """Annual income in dollars -> the thousands-of-dollars value the models expect."""
+    return annual_income_dollars / HMDA_INCOME_UNIT
+
+
 class LoanPurpose(IntEnum):
     PURCHASE          = 1
     HOME_IMPROVEMENT  = 2

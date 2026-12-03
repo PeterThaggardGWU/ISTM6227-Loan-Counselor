@@ -1,0 +1,109 @@
+{
+ "groups": {
+  "credit_score": {
+   "features": [
+    "fico_min"
+   ],
+   "tag": "borrower",
+   "actionable": true,
+   "text": "Credit score",
+   "hint": "A higher credit score lowers this risk."
+  },
+  "debt_to_income": {
+   "features": [
+    "dti"
+   ],
+   "tag": "borrower",
+   "actionable": true,
+   "text": "Monthly debts compared with income (debt-to-income ratio)",
+   "hint": "Paying down other debts, or a smaller monthly payment, lowers this risk."
+  },
+  "down_payment": {
+   "features": [
+    "orig_ltv",
+    "orig_cltv"
+   ],
+   "tag": "borrower",
+   "actionable": true,
+   "text": "Size of the down payment (loan-to-value)",
+   "hint": "A bigger down payment, or no second loan, lowers this risk."
+  },
+  "loan_amount": {
+   "features": [
+    "log_orig_upb"
+   ],
+   "tag": "borrower",
+   "actionable": true,
+   "text": "Loan amount"
+  },
+  "single_borrower": {
+   "features": [
+    "num_borrowers"
+   ],
+   "tag": "borrower",
+   "actionable": false,
+   "text": "Single borrower on the loan",
+   "show_only_if": "num_borrowers == 1"
+  },
+  "loan_term": {
+   "features": [
+    "orig_term"
+   ],
+   "tag": "borrower",
+   "actionable": true,
+   "text": "Loan term"
+  },
+  "property_type": {
+   "features": [
+    "property_type",
+    "num_units"
+   ],
+   "tag": "borrower",
+   "actionable": true,
+   "text": "Type of property"
+  },
+  "first_time_buyer": {
+   "features": [
+    "first_time_buyer"
+   ],
+   "tag": "borrower",
+   "actionable": false,
+   "text": "First-time buyer"
+  },
+  "mortgage_rates": {
+   "features": [
+    "pmms30_orig"
+   ],
+   "tag": "market",
+   "actionable": false,
+   "text": "Current mortgage rates"
+  },
+  "local_jobs": {
+   "features": [
+    "unemp_rate_orig",
+    "unemp_chg_12m_orig"
+   ],
+   "tag": "market",
+   "actionable": false,
+   "text": "Unemployment in the property's state"
+  },
+  "local_prices": {
+   "features": [
+    "hpi_chg_12m_orig"
+   ],
+   "tag": "market",
+   "actionable": false,
+   "text": "Recent house-price trend in the property's state"
+  },
+  "state": {
+   "features": [
+    "state"
+   ],
+   "tag": "market",
+   "actionable": false,
+   "internal": true,
+   "text": "Property state (internal diagnostics only, never shown; D-044)"
+  }
+ },
+ "method": "contributions = Booster.predict(X, pred_contrib=True) (TreeSHAP, log-odds of the raw score; last column = bias). Sum them per group. Show up to 3 borrower groups with the largest POSITIVE sums (they raise the risk), and separately the market group with the largest positive sum. Never show groups marked internal. Apply show_only_if where given."
+}

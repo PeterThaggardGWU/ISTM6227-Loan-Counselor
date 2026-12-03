@@ -1,0 +1,15 @@
+# Risk service — direct dependencies. Python 3.12. Install from this folder:
+#
+#   pip install -r requirements.in
+#
+# Once the service works, pin the exact set:  pip freeze > requirements.txt
+#
+# lightgbm MUST match model_bundle/metadata.json "versions" (the model was saved with it).
+numpy
+lightgbm==4.7.0
+fastapi
+uvicorn[standard]
+pydantic>=2.7
+httpx
+mcp==1.27.0          # same as lender_match
+pytest

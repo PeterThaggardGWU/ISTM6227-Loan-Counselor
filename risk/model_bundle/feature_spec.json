@@ -1,0 +1,268 @@
+{
+ "features": [
+  {
+   "name": "fico_min",
+   "index": 0,
+   "inputs": [
+    "borrower_fico",
+    "coborrower_fico"
+   ],
+   "transform": "min_present",
+   "monotone": -1,
+   "type": "numeric",
+   "train_min": 471.0,
+   "train_max": 841.0,
+   "train_missing_share": 0.000964
+  },
+  {
+   "name": "dti",
+   "index": 1,
+   "inputs": [
+    "dti"
+   ],
+   "transform": "identity",
+   "monotone": 1,
+   "type": "numeric",
+   "train_min": 1.0,
+   "train_max": 64.0,
+   "train_missing_share": 0.000385
+  },
+  {
+   "name": "orig_ltv",
+   "index": 2,
+   "inputs": [
+    "ltv"
+   ],
+   "transform": "identity",
+   "monotone": 1,
+   "type": "numeric",
+   "train_min": 4.0,
+   "train_max": 97.0,
+   "train_missing_share": 0.0
+  },
+  {
+   "name": "orig_cltv",
+   "index": 3,
+   "inputs": [
+    "cltv"
+   ],
+   "transform": "identity",
+   "monotone": 1,
+   "type": "numeric",
+   "train_min": 5.0,
+   "train_max": 110.0,
+   "train_missing_share": 3e-06
+  },
+  {
+   "name": "log_orig_upb",
+   "index": 4,
+   "inputs": [
+    "loan_amount"
+   ],
+   "transform": "log",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": 8.853665351867676,
+   "train_max": 14.122995376586914,
+   "train_missing_share": 0.0
+  },
+  {
+   "name": "num_borrowers",
+   "index": 5,
+   "inputs": [
+    "num_borrowers"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": 1.0,
+   "train_max": 6.0,
+   "train_missing_share": 0.0
+  },
+  {
+   "name": "num_units",
+   "index": 6,
+   "inputs": [
+    "num_units"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": 1.0,
+   "train_max": 4.0,
+   "train_missing_share": 0.0
+  },
+  {
+   "name": "orig_term",
+   "index": 7,
+   "inputs": [
+    "loan_term_months"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": 60.0,
+   "train_max": 360.0,
+   "train_missing_share": 0.0
+  },
+  {
+   "name": "pmms30_orig",
+   "index": 8,
+   "inputs": [
+    "pmms30"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": 3.3450000286102295,
+   "train_max": 5.0980000495910645,
+   "train_missing_share": 0.0
+  },
+  {
+   "name": "unemp_rate_orig",
+   "index": 9,
+   "inputs": [
+    "unemp_rate"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": 2.5999999046325684,
+   "train_max": 17.0,
+   "train_missing_share": 0.00012
+  },
+  {
+   "name": "unemp_chg_12m_orig",
+   "index": 10,
+   "inputs": [
+    "unemp_chg_12m"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": -3.5,
+   "train_max": 4.599999904632568,
+   "train_missing_share": 0.00012
+  },
+  {
+   "name": "hpi_chg_12m_orig",
+   "index": 11,
+   "inputs": [
+    "hpi_chg_12m"
+   ],
+   "transform": "identity",
+   "monotone": 0,
+   "type": "numeric",
+   "train_min": -0.1949809044599533,
+   "train_max": 0.2163093239068985,
+   "train_missing_share": 0.00012
+  },
+  {
+   "name": "property_type",
+   "index": 12,
+   "inputs": [
+    "property_type"
+   ],
+   "transform": "category",
+   "monotone": 0,
+   "type": "categorical",
+   "levels": [
+    "CO",
+    "CP",
+    "MH",
+    "PU",
+    "SF"
+   ],
+   "encoding": "code = position in `levels` (0-based); missing or not in `levels` -> NaN"
+  },
+  {
+   "name": "first_time_buyer",
+   "index": 13,
+   "inputs": [
+    "first_time_buyer"
+   ],
+   "transform": "category",
+   "monotone": 0,
+   "type": "categorical",
+   "levels": [
+    "N",
+    "Y"
+   ],
+   "encoding": "code = position in `levels` (0-based); missing or not in `levels` -> NaN"
+  },
+  {
+   "name": "state",
+   "index": 14,
+   "inputs": [
+    "state"
+   ],
+   "transform": "category",
+   "monotone": 0,
+   "type": "categorical",
+   "levels": [
+    "AK",
+    "AL",
+    "AR",
+    "AZ",
+    "CA",
+    "CO",
+    "CT",
+    "DC",
+    "DE",
+    "FL",
+    "GA",
+    "HI",
+    "IA",
+    "ID",
+    "IL",
+    "IN",
+    "KS",
+    "KY",
+    "LA",
+    "MA",
+    "MD",
+    "ME",
+    "MI",
+    "MN",
+    "MO",
+    "MS",
+    "MT",
+    "NC",
+    "ND",
+    "NE",
+    "NH",
+    "NJ",
+    "NM",
+    "NV",
+    "NY",
+    "OH",
+    "OK",
+    "OR",
+    "PA",
+    "PR",
+    "RI",
+    "SC",
+    "SD",
+    "TN",
+    "TX",
+    "UT",
+    "VA",
+    "VT",
+    "WA",
+    "WI",
+    "WV",
+    "WY"
+   ],
+   "encoding": "code = position in `levels` (0-based); missing or not in `levels` -> NaN"
+  }
+ ],
+ "dtype": "float32",
+ "how_to_score": "Build one row per borrower: each feature in `index` order, numeric values as numbers, categoricals as their code; missing -> NaN. Cast the matrix to float32 (as in training), then p = lightgbm.Booster(model_file='model.txt').predict(X). Apply calibration.json to p, then tiers.json. score_reference.py does exactly this.",
+ "ops": {
+  "identity": "the input as a number",
+  "log": "natural log of the input",
+  "min_present": "minimum of the inputs that are present (missing if none)",
+  "category": "the input as text, coded by its position in `levels`"
+ },
+ "monotone_note": "+1: the score never decreases as the feature rises; -1: never increases (SPEC \u00a715.5)."
+}

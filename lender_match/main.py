@@ -39,6 +39,7 @@ from schemas import (
     HealthResponse,
     LenderResult,
     RecommendResponse,
+    income_for_model,
 )
 from model_loader import ModelStore
 
@@ -105,7 +106,7 @@ def profile_to_dict(profile: BorrowerProfile) -> dict:
     return {
         # Continuous features
         "loan_amount":          profile.loan_amount,
-        "income":               profile.income,
+        "income":               income_for_model(profile.income),   # dollars -> HMDA thousands (B1)
         "property_value":       profile.property_value,
         "debt_to_income_ratio": profile.debt_to_income_ratio,
         # Integer categoricals

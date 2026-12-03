@@ -1,290 +1,197 @@
-# Loan Arranger
+# Mortgage Readiness Navigator
 
-An AI-assisted tool that points a mortgage borrower toward the lenders most
-likely to approve their application. It was trained on six years of public
-HMDA (Home Mortgage Disclosure Act) data, 2019–2024: about 76 million
-applications from roughly 6,100 lenders.
+A multi-agent assistant that helps first-time homebuyers and their housing
+counselors answer two questions before anyone applies for a mortgage:
+**Can this borrower get approved?** and **Can they sustain the payments?**
 
-Give it a borrower profile (location, loan amount, income, loan type and so
-on) and it returns a ranked list of lenders. Each lender comes with a
-predicted approval probability and its historical approval rate in that
-area. It runs as a REST service, and an MCP adapter lets Claude Desktop call
-it in conversation.
+An Orchestrator agent runs a loop with the borrower. Intake interviews the
+borrower and builds a structured profile. Lender Match, Risk and Policy then
+work in parallel, and an Explainer writes a plain-English report that a
+Critic checks before anyone sees it. The borrower can then play "what-if"
+(more down payment, a paid-off car loan, a different county); the
+Orchestrator reruns only the agents each change affects and reports what
+moved. The loop ends when the borrower is done, with a counselor signing off
+on the final report.
+
+ISTM 6227, Fall 2026 · Peter Thaggard, Kushi Khandoji, Kritika Berry,
+Alekya Kowta
 
 ---
 
-## How it works
+## Components
 
-The model has two stages:
-
-1. **Embedding network** (`02_train_embeddings.py`). A PyTorch neural
-   network learns a compact numeric profile ("embedding") for every lender
-   (64 numbers), census tract (32) and county (16) from historical approval
-   patterns. Only the learned profiles are kept; the network itself is not
-   used to make predictions.
-2. **LightGBM model** (`03_train_lgbm.py`). A gradient-boosted tree model
-   takes those profiles plus the borrower's own features and predicts the
-   probability of approval. This is the model the service runs.
-
-There are two versions of the LightGBM model:
-
-| Variant | Uses applicant race, ethnicity, sex, age? | Purpose |
+| Folder | What it is | Status |
 |---|---|---|
-| **B** (default) | No | Recommendations; intended to align with ECOA / Fair Housing Act limits |
-| **A** | Yes | Academic and fairness analysis only |
+| [`lender_match/`](lender_match/README.md) | HMDA-trained lender-recommendation service and its MCP server, formerly **Loan Arranger** | Working |
+| [`orchestrator/`](orchestrator/README.md) | The Orchestrator loop (LangGraph) and its agents: Intake, Explainer, Critic, the borrower and counselor steps, and the action plan; it calls Lender Match, Risk and Policy | Loop, escalation and stopping rules done; LLM agents with rule-based fallbacks; calls the real Lender Match, Risk and Policy services |
+| [`shared/`](shared/README.md) | The borrower-profile and case-file schema, plus the full housing-payment and DTI math, that every component uses | Draft v0.2 |
+| [`risk/`](risk/README.md) | Early-delinquency risk for a new conventional loan (model trained in the MRI project), as a service and MCP server | Working |
+| [`policy/`](policy/README.md) | Cited guideline passages (hybrid BM25 + embedding retrieval) over the Fannie Mae Selling and Servicing Guides, as a service | Working; Regulation B and HMDA not indexed yet |
+| `docs/` | Proposal and design documents | — |
 
-At request time, the service finds the lenders active in the borrower's
-state (and county, if one is given), scores the borrower against each
-lender, and returns the top results.
+What is built and what is left: [`STATUS.md`](STATUS.md).
 
-```
-Claude Desktop ──(MCP, stdio)──> mcp_server/server.py ──(HTTP)──> main.py (FastAPI)
-                                                                     │
-                                                         model_loader.py loads
-                                                         models/ + data/ files
-```
+## One virtual environment per program
 
----
+Each component that runs as its own program has its own virtual
+environment and its own `requirements.txt` inside its folder:
 
-## Repository layout
+- Python: 3.11 for `lender_match/` (its tested environment), 3.12 for the
+  Orchestrator, Risk and Policy.
+- `lender_match/.venv` holds PyTorch, LightGBM 4.6.0 and scikit-learn 1.8.0.
+  The pickled models load reliably only with these exact versions.
+- `risk/.venv` pins LightGBM 4.7.0, the version the MRI model was saved with.
+- `policy/.venv` holds the PDF reader and a small embedding model that runs on
+  ONNX Runtime (no PyTorch).
+- `orchestrator/.venv` holds the agent framework and the LLM SDK, which
+  every agent shares because they all run in the Orchestrator's process.
 
-| Path | What it is |
-|---|---|
-| `main.py` | FastAPI service: `/health`, `/recommend`, `/lenders/{state}`, `/docs` |
-| `model_loader.py` | Loads the models and lookup files at startup; holds the scoring logic |
-| `schemas.py` | Request and response definitions (`BorrowerProfile`, `LenderResult`, …) |
-| `mcp_server/server.py` | Thin MCP adapter that forwards Claude Desktop tool calls to the service |
-| `payloads/san-antonio.json` | Sample `/recommend` request |
-| `01_preprocess.py` | Training step 1: cleans one year of raw HMDA data into parquet |
-| `01b_merge.py` | Training step 2: merges all years and builds the shared lookup indexes |
-| `build_lender_names.py` | Builds `data/lender_names.parquet` (lender ID → lender name) |
-| `build_county_lookup.py` | Builds `data/county_fips.parquet` (county name → FIPS code) |
-| `build_lender_meta.py` | Builds `data/lender_meta.parquet` (approval rate and active counties per lender per state) |
-| `02_train_embeddings.py` | Training step 3: embedding network |
-| `03_train_lgbm.py` | Training step 4: LightGBM models A and B |
-| `compute_fairness.py` | Disparate-impact analysis of Model A |
-| `list_columns.py` | Tiny helper that prints the columns of `hmda_all_clean.parquet` |
-| `models/` | Trained models and training reports (see below) |
-| `data/` | Lookup files the service needs; raw and intermediate data are **not** in Git |
-| `training_log.json`, `training-notes-log.docx`, `GPU-in-action.png` | Notes and records from the original training run |
+The components talk to each other over MCP and HTTP, not Python imports, so
+separate environments cost nothing. `shared/` will be installed into each
+environment with `pip install -e ../shared`. Never commit a `.venv` folder.
 
-### What's in `models/`
+## Try it out
 
-| File | Role | Used by the service? |
-|---|---|---|
-| `lgbm_model_a.pkl`, `lgbm_model_b.pkl` | The trained LightGBM models (joblib pickles) | **Yes** |
-| `embedding_weights.pt` | Learned lender, tract and county embeddings | **Yes** |
-| `lgbm_training_summary.json` | Metrics, parameters and feature list | No |
-| `lgbm_feature_importance_a/b.parquet` | Feature-importance tables | No |
-| `fairness_report.json` / `.txt` | Output of `compute_fairness.py` | No |
+This gets the Orchestrator running on your machine in about 15 minutes. By
+default it needs **no API key and no other services**: agents that aren't
+connected use stand-ins, and every report says which ones those are.
 
-Not in Git, because the service doesn't need them (each run of the training
-scripts regenerates them): `embedding_network.pt` (full training checkpoint)
-and `lgbm_model_a/b.txt` (the same models in LightGBM's native text format).
+### What you need
 
----
+- **Git**, and on Windows **Git Bash** (comes with Git for Windows). The commands
+  below are for Git Bash; macOS/Linux differences are noted.
+- **Python 3.12** (and 3.11 only if you also want to run Lender Match). On
+  Windows, the python.org installer includes the `py` launcher used below; run
+  `py -0` to list the versions you have.
 
-## Quick start: run the service
-
-You don't need the raw data or a GPU to run the service. Everything it loads
-is in the repository (about 53 MB).
-
-**Requires Python 3.11.** The commands below are for Windows PowerShell; on
-macOS or Linux use `source .venv/bin/activate` and `python3`.
-
-```powershell
-git clone <repo-url> loan-arranger
-cd loan-arranger
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
-
-`requirements.txt` asks for PyTorch, and a plain `pip install` gets the CPU
-build, which is all the service needs. You only need the CUDA build for
-retraining (see the note at the top of `requirements.txt`).
-
-Start the service from the repository root:
-
-```powershell
-python main.py
-```
-
-Startup can take up to half a minute while the models load. Then:
-
-- Interactive API docs: <http://localhost:8000/docs>
-- Health check: <http://localhost:8000/health>. This should report both
-  models and the embeddings as loaded, with 6,103 lenders and training years
-  2019–2024.
-
-### Try a recommendation
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/recommend `
-  -ContentType 'application/json' -InFile payloads\san-antonio.json | ConvertTo-Json -Depth 5
-```
-
-or, with curl:
+### 1. Clone and set up the Orchestrator
 
 ```bash
-curl -X POST http://localhost:8000/recommend -H "Content-Type: application/json" -d @payloads/san-antonio.json
+git clone https://github.com/PeterThaggardGWU/ISTM6227-Loan-Counselor.git
+cd ISTM6227-Loan-Counselor/orchestrator
+
+py -3.12 -m venv .venv               # macOS/Linux: python3.12 -m venv .venv
+source .venv/Scripts/activate        # macOS/Linux: source .venv/bin/activate
+python --version                     # should say Python 3.12.x
+pip install -r requirements.txt      # also installs ../shared and the Orchestrator in editable mode
+cp .env.example .env
 ```
 
-**Key request fields** (full definitions are in `schemas.py` and at `/docs`):
+Run `pip install` from inside `orchestrator/`: two lines in `requirements.txt`
+point to `../shared` and `.`.
 
-| Field | Notes |
+### 2. Run it
+
+From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
+
+| To do this | Run |
 |---|---|
-| `state_code` | Required, two-letter state, e.g. `"VA"` |
-| `county_code` | Optional five-digit county FIPS code, e.g. `"51107"` (Loudoun). Alternatively `county_name` or `city` |
-| `loan_amount`, `income`, `property_value`, `debt_to_income_ratio` | Borrower financials |
-| `loan_purpose`, `loan_type`, `lien_status`, `occupancy_type` | HMDA numeric codes, e.g. `1` = home purchase, conventional, first lien, principal residence |
-| `top_k` | Number of lenders to return |
-| `model_variant` | `"B"` (default) or `"A"` |
-| `min_applications` | Skip lenders with fewer historical applications than this |
+| Run the tests (no API calls) | `python -m pytest` |
+| Run a full session in the terminal: a baseline report, a what-if (20% down, car loan paid off), then stop | `python scripts/demo.py` |
+| Run sessions in the browser, with borrower and counselor views (Claude off for now) | `streamlit run app/streamlit_app.py`, then open <http://localhost:8501> |
+| Open the graph in LangGraph Studio and step through it (needs a free LangSmith account) | `langgraph dev` |
+| Draw the graph as a picture (`docs/graph.png`) | `python scripts/draw_graph.py` |
 
-Each recommendation includes the lender's LEI and name, its predicted
-`approval_probability`, its `historical_approval_rate` and application count
-in that state, and a `confidence` label. If no lenders match the requested
-county, the service falls back to the whole state.
+In Studio, the graph pauses at `await_borrower` with the report. Resume it with
+a reply such as
+`{"action": "what_if", "changes": {"purchase.down_payment": 90000, "finances.remove_debt": "car loan"}}`
+or `{"action": "done"}`.
 
-`GET /lenders/{state_code}` lists the lenders active in a state, with
-optional `county_code`, `min_applications` (default 100) and `limit`
-(default 50) query parameters.
+### 3. Optional: turn on Claude
 
----
+This spends API credit, billed to the Claude Console organization that issued the key.
+You don't need a key for anything else: the tests, `demo.py` and the Streamlit app all
+run without one. Only the Orchestrator uses the key; Lender Match, Risk and Policy run
+their models locally.
 
-## Using it from Claude Desktop (MCP)
+1. Create an API key in your Claude Console (platform.claude.com → Settings →
+   API keys) and put it in `orchestrator/.env` as `ANTHROPIC_API_KEY=...`.
+2. With a key in `.env`, the LLM is on automatically (`NAVIGATOR_LLM=auto`): Claude
+   reads free-text answers in Intake, writes the report's explanation, reviews it as
+   the Critic, and drafts the action plan. Every step falls back to rules if a call
+   fails. Set `NAVIGATOR_LLM=off` to go back to the rule-based version.
 
-With the service running, add this to `claude_desktop_config.json` (adjust
-the paths) and restart Claude Desktop:
-
-```json
-{
-  "mcpServers": {
-    "loan-arranger": {
-      "command": "C:/path/to/loan-arranger/.venv/Scripts/python.exe",
-      "args": ["C:/path/to/loan-arranger/mcp_server/server.py"],
-      "env": { "LOAN_ARRANGER_SERVICE_URL": "http://localhost:8000" }
-    }
-  }
-}
-```
-
-It exposes three tools: `get_lender_recommendations`, `get_lenders_in_area`
-and `check_service_health`. The adapter contains no model logic; it only
-forwards each call to the service.
-
----
-
-## Rebuilding from raw data
-
-You only need this to change the features or retrain the models. Be warned
-that it's heavy: the raw files total about 40 GB, the merged training set has
-76 million rows, and the original run used a high-memory Windows workstation
-with an NVIDIA RTX 5090. On that machine one epoch of the embedding network
-took about an hour, and training LightGBM Model B took about 55 minutes.
-
-### 1. Download the raw HMDA files
-
-Get the national loan-level LAR files from the FFIEC HMDA Platform's data
-publications page (<https://ffiec.cfpb.gov/data-publication/>). The original
-run used the **One Year National Loan-Level Dataset** for 2019–2023 and the
-**Snapshot National Loan-Level Dataset** for 2024, in the pipe-delimited
-format. Put them in per-year folders:
-
-```
-data/2019/2019_public_lar_one_year_psv.txt
-data/2020/2020_public_lar_one_year_psv.txt
-data/2021/2021_public_lar_one_year_pipe.txt
-data/2022/2022_public_lar_one_year_pipe.txt
-data/2023/2023_public_lar_one_year_pipe.txt
-data/2024/2024_public_lar_pipe.txt
-```
-
-The two small source files for the lookup tables are already in the
-repository: `data/lei-catalogs/{year}.json` (HMDA filer names by year) and
-`data/national_county.txt` (Census Bureau county FIPS codes).
-
-### 2. Run the pipeline in order
-
-```powershell
-# Preprocess each year. Always pass --year; it defaults to 2023 and names the output files.
-python 01_preprocess.py --input data\2019\2019_public_lar_one_year_psv.txt --year 2019
-python 01_preprocess.py --input data\2020\2020_public_lar_one_year_psv.txt --year 2020
-python 01_preprocess.py --input data\2021\2021_public_lar_one_year_pipe.txt --year 2021
-python 01_preprocess.py --input data\2022\2022_public_lar_one_year_pipe.txt --year 2022
-python 01_preprocess.py --input data\2023\2023_public_lar_one_year_pipe.txt --year 2023
-python 01_preprocess.py --input data\2024\2024_public_lar_pipe.txt          --year 2024
-
-python 01b_merge.py               # -> hmda_all_*.parquet, unified indexes, feature_stats, merge_manifest.json
-python build_lender_names.py      # -> data/lender_names.parquet
-python build_county_lookup.py     # -> data/county_fips.parquet
-python build_lender_meta.py       # -> data/lender_meta.parquet (re-run after every merge)
-python 02_train_embeddings.py     # -> models/embedding_weights.pt, embedding_network.pt, training_log.json
-python 03_train_lgbm.py           # -> models/lgbm_model_a/b.pkl (+ .txt), feature importance, summary
-python compute_fairness.py        # -> models/fairness_report.json / .txt
-```
-
-Each script takes `--help` for its options. `03_train_lgbm.py` defaults to
-`--device gpu`; pass `--device cpu` on a machine without a CUDA GPU.
-`01_preprocess.py` uses NVIDIA's cuDF library when installed (Linux/WSL2
-only) and otherwise falls back to pandas.
-
----
-
-## Results from the original run
-
-| Model | Validation AUC | Average precision | Brier score |
-|---|---|---|---|
-| Embedding network (epoch 1, best) | 0.875 | — | — |
-| LightGBM Model B | 0.898 | 0.969 | 0.117 |
-
-Model A's metrics were not saved (see Known issues).
-
----
-
-## Library versions
-
-The `.pkl` models are Python pickles. They load reliably only with the same
-LightGBM and scikit-learn versions that saved them, and `requirements.txt`
-lists only minimum versions. If loading fails or warns, install these exact
-versions, which are the ones the models were trained and served with:
-
-| Package | Version |
+| To do this | Run |
 |---|---|
-| Python | 3.11.9 |
-| lightgbm | 4.6.0 |
-| scikit-learn | 1.8.0 |
-| joblib | 1.5.3 |
-| pandas | 3.0.2 |
-| numpy | 2.4.3 |
-| pyarrow | 23.0.1 |
-| torch | 2.12.0 nightly (CUDA 12.8 build) |
-| fastapi / uvicorn / pydantic | 0.135.3 / 0.44.0 / 2.12.5 |
-| mcp | 1.27.0 |
+| A full session with Claude | `python scripts/demo.py` |
+| One real session; prints the report and how the Critic judged it | `RUN_LIVE_LLM=1 python -m pytest -k live -s` |
 
----
+`.env.example` sets `EXPLAINER_MODEL=claude-haiku-5-5` to keep development cheap;
+clear it to use `LLM_MODEL` (`claude-opus-5-5`) for evaluation runs. In PowerShell,
+set variables first: `$env:RUN_LIVE_LLM="1"; python -m pytest -k live -s`.
 
-## Known issues
+**Keys: one per person, never in Git**
 
-- **The fairness report doesn't tell us anything yet.** In
-  `models/fairness_report.txt` every group in every dimension shows an
-  approval rate, true-positive rate and false-positive rate of 1.000. At the
-  0.5 threshold, Model A predicted approval for every validation
-  application, so every disparate-impact ratio comes out 1.0 by default. The
-  "all groups above 0.8" checkmarks are therefore not evidence of fairness.
-  Next step: look at the spread of predicted probabilities and pick a
-  threshold that matches the actual approval rate.
-- **Model B's embeddings were learned with demographics.** According to
-  `training_log.json`, the single embedding network was trained with
-  `use_demographics: true`, and both models use its lender, tract and county
-  profiles. If Model B must be entirely free of protected characteristics,
-  retrain the embeddings with `02_train_embeddings.py --model-b` before
-  training Model B.
-- **`lgbm_training_summary.json` covers Model B only.** Model A's metrics
-  were probably overwritten when Model B was trained separately.
-- `training_log.json` sits at the repository root, but
-  `02_train_embeddings.py` writes it to `models/`. The copy at the root was
-  moved there by hand.
-- `preprocess_output.txt` isn't preprocessing output. It's a captured
-  PowerShell message about cuDF falling back to pandas and can be deleted.
+- Each team member has their own `orchestrator/.env` with their own key. Create it
+  with `cp .env.example .env`, so the other settings (`ASSUMED_RATE_PCT`, the service
+  URLs) match everyone else's, then add the key.
+- `.gitignore` keeps `orchestrator/.env` out of Git. Never force it in with
+  `git add -f`, and don't paste a key into chat, email or a screenshot. If a key
+  leaks, revoke it in the Console and create a new one.
+- A key is billed to the Console organization that issued it. For one bill, one
+  person creates a team organization in the Console and invites the others; each
+  member still creates their own key there, so any one key can be revoked without
+  affecting the rest.
+
+### 4. Optional: use the real Lender Match, Risk and Policy services
+
+Each runs in its own terminal window, with its own virtual environment.
+
+**Lender Match** (Python 3.11, port 8000):
+
+```bash
+cd ISTM6227-Loan-Counselor/lender_match
+py -3.11 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt     # macOS/Linux: .venv/bin/python
+.venv/Scripts/python main.py
+```
+
+**Risk** (Python 3.12, port 8001):
+
+```bash
+cd ISTM6227-Loan-Counselor/risk
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.in
+.venv/Scripts/python main.py
+```
+
+**Policy** (Python 3.12, port 8002). The guideline index is in the repo; the
+embedding model is downloaded once per machine (about 65 MB) by `fetch_model.py`:
+
+```bash
+cd ISTM6227-Loan-Counselor/policy
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.in
+.venv/Scripts/python fetch_model.py      # once per machine, needs internet
+.venv/Scripts/python main.py
+```
+
+Leave the windows running. `orchestrator/.env` already points to them
+(`LENDER_MATCH_URL=http://localhost:8000`, `RISK_URL=http://localhost:8001`,
+`POLICY_URL=http://localhost:8002`), so the next `python scripts/demo.py` uses the
+real models and real guideline citations. Check each service at
+<http://localhost:8000/health>, <http://localhost:8001/health> and
+<http://localhost:8002/health>.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python --version` shows the wrong version | Create the venv with `py -3.12` (or `py -3.11` for Lender Match), not plain `python` |
+| In Git Bash, the Lender Match venv's Python is only found inside `lender_match/` | A Python 3.11 bug in the Git Bash activate script. Call `.venv/Scripts/python` directly, as above, or see the fix in `lender_match/README.md` |
+| Windows: "DLL load failed … An Application Control policy has blocked this file" | Windows security (e.g. Smart App Control) is blocking a newly downloaded package file. Check Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational to see what blocked it |
+| The report says "stand-in" for Lender Match or Risk, or cites "(stand-in)" guidelines | That service isn't running or its URL isn't set in `.env`; see step 4 |
+| Policy `/health` says `"mode": "bm25"` | The embedding model isn't in `policy/models/`: run `python fetch_model.py` in `policy/` once. Search still works, keyword-only |
+| `generated_by=template` with a `fallback_reason` | The Claude call failed; the reason says why (missing key, model name, API error) |
+
+Each component's own README has more detail:
+[`orchestrator/`](orchestrator/README.md), [`lender_match/`](lender_match/README.md),
+[`risk/`](risk/README.md), [`policy/`](policy/README.md), [`shared/`](shared/README.md).
+
+## Large files
+
+Raw data and large intermediate files stay out of Git; see `.gitignore`.
+Each component's README explains how to download or rebuild what it needs.
+Every pattern in `.gitignore` that contains a `/` is matched from the
+repository root, so a new component's ignore rules must start with its
+folder name (for example, `risk/data/*`).
