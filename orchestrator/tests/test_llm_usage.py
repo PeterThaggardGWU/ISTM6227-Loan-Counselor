@@ -1,4 +1,5 @@
 """Prompt caching and token usage, with a fake Anthropic client (no network, no key)."""
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -8,8 +9,9 @@ from navigator.critic.reviewer import Verdict
 from navigator.explainer.writer import NarrativeDraft
 from navigator.llm import client
 from navigator.llm.usage import totals
+from drafts import compliant
 
-ANSWERS = {"NarrativeDraft": NarrativeDraft(paragraphs=["Your odds look solid."]), "Verdict": Verdict()}
+ANSWERS = {"NarrativeDraft": lambda facts: compliant("Your odds look solid.", facts), "Verdict": Verdict()}
 
 
 class FakeAnthropic:
@@ -28,8 +30,15 @@ class FakeAnthropic:
         usage = SimpleNamespace(input_tokens=200, output_tokens=150,
                                 cache_read_input_tokens=1000 if cached else 0,
                                 cache_creation_input_tokens=0 if cached else 1000)
+        answer = ANSWERS.get(kw["output_format"].__name__)
+        if callable(answer):                       # the Explainer: a draft that fits its facts
+            try:
+                facts = json.loads(kw["messages"][0]["content"])["facts"]
+            except (ValueError, KeyError):         # a direct call with plain text: no facts
+                facts = {}
+            answer = answer(facts)
         return SimpleNamespace(stop_reason="end_turn", stop_details=None, model=kw["model"], usage=usage,
-                               parsed_output=ANSWERS.get(kw["output_format"].__name__))
+                               parsed_output=answer)
 
 
 @pytest.fixture
