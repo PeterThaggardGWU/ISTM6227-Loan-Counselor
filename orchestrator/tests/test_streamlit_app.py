@@ -29,6 +29,18 @@ def _text(at) -> str:
     return "\n".join(m.value for m in at.markdown)
 
 
+def _view(at, name):
+    """Switch 'View as' (Borrower, Counselor, Case file, How it works; before a session: Start)."""
+    at.session_state["view_as"] = name
+    return at.run()
+
+
+def _next(at, name):
+    """Pick a 'What would you like to do next?' panel: Suggested changes, Your own what-if, Finish."""
+    at.session_state["next_step"] = name
+    return at.run()
+
+
 def test_demo_session_through_the_ui(app):
     at = app
     assert "stand-in" in "\n".join(m.value for m in at.sidebar.markdown)
@@ -39,19 +51,24 @@ def test_demo_session_through_the_ui(app):
     _button(at, "Send answers").click().run()
     assert not at.exception
     assert "Your readiness: Baseline" in _text(at)
+    assert "Scenario 1 of 1: Baseline" in _text(at)
 
+    _next(at, "Your own what-if")
     next(n for n in at.number_input if n.label == "Down payment ($)").set_value(90000)
     next(s for s in at.selectbox if s.label == "Pay off a debt").set_value("car loan")
     _button(at, "Run what-if").click().run()
     assert not at.exception
-    assert "What changed since \"Baseline\"" in _text(at)
+    assert "What changed since \"Baseline\"" in _text(at) and "Scenario 2 of 2" in _text(at)
 
+    _next(at, "Finish")
     _button(at, "I'm done: make my action plan").click().run()      # -> counselor sign-off
     assert not at.exception
+    assert at.session_state["view_as"] == "Counselor"                # the view follows the turn
     assert "Action plan" in _text(at)
     _button(at, "Sign off").click().run()
     assert not at.exception
     assert any("signed off" in s.value for s in at.success)
+    _view(at, "Case file")
     assert len(at.dataframe) >= 2                                    # case file: scenarios and events
 
 
@@ -72,15 +89,15 @@ def test_escalated_report_goes_to_the_counselor_tab_first(tmp_path, monkeypatch)
     at.radio[0].set_value("townhouse_pud")
     _button(at, "Send answers").click().run()
     assert not at.exception
-    assert "waiting on the **Counselor**" in _text(at)
+    assert "Next step: **Counselor**" in _text(at) and at.session_state["view_as"] == "Counselor"
     assert any("needs a counselor's review" in w.value for w in at.warning)
 
-    at.radio[0].set_value("annotate")                              # the review form's decision
+    next(r for r in at.radio if r.label == "Decision").set_value("annotate").run()   # shows "(required)"
     next(t for t in at.text_area if t.label.startswith("Note for the case file")).set_value("Talked it through.")
     _button(at, "Send to the borrower").click().run()
     assert not at.exception
-    assert "waiting on the **Borrower**" in _text(at)
-    assert "(reviewed by a counselor)" in _text(at)
+    assert "Next step: **Borrower**" in _text(at) and at.session_state["view_as"] == "Borrower"
+    assert "reviewed by a counselor" in _text(at)
 
 
 # --- start screen, sidebar switches, graph tab --------------------------------------------------
@@ -114,11 +131,13 @@ def test_own_numbers_shows_the_profile_form(app):
     assert any(n.label == "Expected price ($)" for n in at.number_input)
 
 
-def test_graph_tab_draws_every_agent_offline(app):
+def test_how_it_works_draws_the_flow_and_every_agent_offline(app):
     from navigator.graph import build_graph
-    dot = app.get("graphviz_chart")[0].proto.spec
+    _view(app, "How it works")
+    flow, technical = (c.proto.spec for c in app.get("graphviz_chart"))
+    assert "2  Specialists, in parallel" in flow and "8  Counselor signs off" in flow
     for node in build_graph().get_graph().nodes:
-        assert f'"{node}"' in dot
+        assert f'"{node}"' in technical
 
 
 def test_claude_switch_is_off_and_disabled_without_a_key(app, monkeypatch):
@@ -218,6 +237,7 @@ def test_a_what_if_in_words_echoes_what_was_understood(claude_app):
     _button(at, "Start session").click().run()                       # Montgomery: PUD or condo?
     at.radio[0].set_value("townhouse_pud")
     _button(at, "Send answers").click().run()
+    _next(at, "Your own what-if")
     next(t for t in at.text_input if t.label == "Ask in your own words").set_value(
         "what if I put 20% down and pay off the car?")
     _button(at, "Ask").click().run()
@@ -267,6 +287,7 @@ def test_a_failing_step_shows_a_message_and_keeps_the_session(app, monkeypatch):
         raise RuntimeError("service exploded")
 
     monkeypatch.setattr(navigator.sessions.Navigator, "reply", boom)
+    _next(app, "Finish")
     _button(app, "I'm done: make my action plan").click().run()
     assert not app.exception
     assert any("didn't finish (RuntimeError: service exploded)" in e.value for e in app.error)
@@ -275,8 +296,10 @@ def test_a_failing_step_shows_a_message_and_keeps_the_session(app, monkeypatch):
 
 def test_case_file_opens_any_scenarios_report(app):
     _demo_to_report(app)
+    _next(app, "Your own what-if")
     next(n for n in app.number_input if n.label == "Down payment ($)").set_value(90000)
     _button(app, "Run what-if").click().run()
+    _view(app, "Case file")
     pick = next(s for s in app.selectbox if s.label == "Open a scenario's report")
     assert pick.options == ["0: Baseline", "1: down payment $90,000"]
     pick.set_value(0).run()
@@ -292,11 +315,57 @@ def test_model_choice_appears_with_claude_on(claude_app):
 
 def test_graph_outlines_what_ran_last(app):
     _demo_to_report(app)
-    spec = app.get("graphviz_chart")[0].proto.spec
-    assert '"lender_match" [label="lender_match", fillcolor="#e5e7eb", penwidth=3' in spec
-    assert '"apply_what_if" [label="apply_what_if", fillcolor="#ffffff"]' in spec
+    _view(app, "How it works")
+    flow, technical = (c.proto.spec for c in app.get("graphviz_chart"))
+    assert 'lender_match [label="Lender Match' in flow and 'color="#b91c1c", penwidth=3' in flow
+    assert 'whatif [label="What-if\\nreruns only what the change affects", fillcolor="#dbeafe", shape=box];' in flow
+    assert '"lender_match" [label="lender_match", fillcolor="#e5e7eb", penwidth=3' in technical
 
 
 def test_intake_says_how_to_answer_in_words_when_claude_is_off(app):
     _button(app, "Start session").click().run()
     assert any("type in your own words" in c.value for c in app.caption)
+
+
+
+# --- first-time guidance and the what-if checks ---------------------------------------------------
+
+def test_start_screen_explains_the_flow(app):
+    assert "1. Tell us about you" in _text(app) and "4. Leave with a plan" in _text(app)
+
+
+def test_progress_and_what_to_do_now_follow_the_session(app):
+    _button(app, "Start session").click().run()
+    assert '<span class="mrn-step now">1. Your details</span>' in _text(app)
+    assert any(i.value.startswith("**Now:** answer the questions") for i in app.info)
+    app.radio[0].set_value("townhouse_pud")
+    _button(app, "Send answers").click().run()
+    assert '<span class="mrn-step now">2. Your report</span>' in _text(app)
+    assert any("What would you like to do next?" in i.value for i in app.info)
+
+
+def test_a_down_payment_above_savings_is_caught_next_to_the_form(app):
+    _demo_to_report(app)
+    _next(app, "Your own what-if")
+    next(n for n in app.number_input if n.label == "Down payment ($)").set_value(95000)   # savings 90,000
+    _button(app, "Run what-if").click().run()
+    assert not app.exception
+    assert any("Raise **Savings** to at least $95,000" in e.value for e in app.error)
+    assert app.session_state["next_step"] == "Your own what-if"
+    assert "Scenario 1 of 1" in _text(app)                                 # nothing ran
+
+
+def test_counselor_sees_the_report_editor_only_when_editing(tmp_path, monkeypatch):
+    from mrn_shared import RiskResult
+    import navigator.graph
+    monkeypatch.setitem(navigator.graph.SPECIALISTS, "risk", lambda state: {"risk": RiskResult(
+        source="service", assessed=True, tier="elevated").model_dump(mode="json")})
+    monkeypatch.setenv("NAVIGATOR_DB", str(tmp_path / "ui.sqlite"))
+    monkeypatch.setattr(navigator.sessions, "service_up", lambda url, timeout=2.0: False)
+    st.cache_resource.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    _demo_to_report(at)
+    assert not any(t.label.startswith("Edit the report") for t in at.text_area)
+    next(r for r in at.radio if r.label == "Decision").set_value("edit").run()
+    assert any(t.label.startswith("Edit the report") for t in at.text_area)

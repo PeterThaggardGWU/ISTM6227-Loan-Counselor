@@ -188,7 +188,26 @@ NEEDS_CLAUDE = ("Turn on **Use Claude** in the sidebar to type in your own words
                 "(it needs ANTHROPIC_API_KEY set before the app starts).")
 
 
+HOW_IT_WORKS = [
+    ("1. Tell us about you", "Pick a demo borrower, enter your numbers, or describe your situation in "
+                             "your own words. No credit check."),
+    ("2. Get two answers", "Can you get approved? (real lender data) and can you sustain the payments? "
+                           "(a payment-risk model), each as green, yellow or red."),
+    ("3. Try what-ifs", "The Navigator suggests changes that help most. Try one, or your own: "
+                        "\"what if I paid off my car?\" Each gives a new report to compare."),
+    ("4. Leave with a plan", "3 to 5 next steps, checked by a housing counselor. "
+                             "It never approves or denies a loan: only a lender can."),
+]
+
+
+def how_it_works():
+    cols = st.columns(len(HOW_IT_WORKS))
+    for col, (title, text) in zip(cols, HOW_IT_WORKS):
+        col.markdown(f'<div class="mrn-how"><b>{title}</b>{text}</div>', unsafe_allow_html=True)
+
+
 def start_screen():
+    how_it_works()
     st.subheader("New session")
     names = [*PERSONAS, OWN_NUMBERS, IN_WORDS]
     pick = st.selectbox("Borrower", names, names.index(DEFAULT_PERSONA),
@@ -295,7 +314,8 @@ def start_form():
 # ── Pauses ────────────────────────────────────────────────────────────────────
 
 def intake_panel(view, pause):
-    st.info(pause.get("message") or "A few more details first.")
+    if pause["role"] == "counselor":                  # Intake's question limit: handed to a counselor
+        st.info(pause.get("message") or "A counselor please complete these fields.")
     if pause.get("error"):
         st.error(pause["error"])
     if pause.get("understood"):
@@ -345,29 +365,92 @@ def intake_panel(view, pause):
         act(navigator().reply, view.session_id, answer)
 
 
+
+SIGNAL_TEXT = {"green": ("GREEN", "#dcfce7", "#166534"), "yellow": ("YELLOW", "#fef9c3", "#854d0e"),
+               "red": ("RED", "#fee2e2", "#991b1b"), "not_assessed": ("NOT ASSESSED", "#f3f4f6", "#374151")}
+
+
 def report_header(pause_or_scen: dict):
+    """The two answers as cards: the question, the signal in words and colour."""
     a = pause_or_scen.get("approval_signal") or pause_or_scen["report"]["approval_signal"]
     s = pause_or_scen.get("sustainability_signal") or pause_or_scen["report"]["sustainability_signal"]
-    c1, c2 = st.columns(2)
-    c1.markdown(f"**Can you get approved?** {signal_badge(a)}")
-    c2.markdown(f"**Can you sustain the payments?** {signal_badge(s)}")
+    cols = st.columns(2)
+    for col, question, sig in [(cols[0], "Can you get approved?", a), (cols[1], "Can you sustain the payments?", s)]:
+        word, bg, fg = SIGNAL_TEXT.get(sig, (sig.upper(), "#f3f4f6", "#374151"))
+        col.markdown(f'<div class="mrn-card" style="background:{bg};color:{fg}">'
+                     f'<div class="mrn-q">{question}</div><div class="mrn-sig">{word}</div></div>',
+                     unsafe_allow_html=True)
+
 
 
 def borrower_panel(view, pause):
     case = view.case
-    if pause.get("error"):
-        st.error(pause["error"])
+    scen_ids = [s["id"] for s in case["scenarios"] if s.get("report")]
+    new_scenario(pause)
     if pause.get("message"):
         st.warning(pause["message"])
-    st.markdown(f"### {pause['label']}" + ("  :green[(reviewed by a counselor)]" if pause.get("counselor_reviewed") else ""))
+    n = scen_ids.index(pause["scenario_id"]) + 1 if pause["scenario_id"] in scen_ids else len(scen_ids)
+    reviewed = "  :green[· reviewed by a counselor]" if pause.get("counselor_reviewed") else ""
+    st.markdown(f"#### Scenario {n} of {len(scen_ids)}: {pause['label']}{reviewed}")
     echo_what_if(case, pause)
     report_header(pause)
     with st.container(border=True):
         st.markdown(pause["report_markdown"])
     review_trail(scenario(case, pause["scenario_id"]).get("report"))
-    suggestions_panel(view, case, pause)
-    st.divider()
-    what_if_form(view, case, pause)
+    if len(scen_ids) > 1:
+        with st.expander(f"Compare your {len(scen_ids)} scenarios"):
+            st.dataframe(pd.DataFrame(scenario_rows(case)), hide_index=True, width="stretch")
+    next_steps(view, case, pause)
+
+
+def new_scenario(pause):
+    """When a new report arrives: a toast, and back to the top of the page so it's seen."""
+    key = (pause.get("scenario_id"), pause.get("label"))
+    if st.session_state.get("shown_scenario") == key:
+        return
+    first = st.session_state.get("shown_scenario") is None
+    st.session_state.shown_scenario = key
+    if not first:
+        st.toast(f"New report ready: {pause['label']}")
+
+
+def scroll_to_top():
+    import streamlit.components.v1 as components
+    components.html(
+        "<script>const d = window.parent.document;"
+        "for (const sel of ['[data-testid=stMain]', '[data-testid=stAppViewContainer]', 'section.main']) {"
+        "  const el = d.querySelector(sel); if (el) el.scrollTo({top: 0, behavior: 'smooth'}); }"
+        "window.parent.scrollTo({top: 0, behavior: 'smooth'});</script>", height=0)
+
+
+NEXT_STEPS = ["Suggested changes", "Your own what-if", "Finish"]
+
+
+def next_steps(view, case, pause):
+    """What the borrower can do next, in one place: try a suggestion, their own what-if, or finish."""
+    st.markdown("### What would you like to do next?")
+    has_suggestions = bool(pause.get("suggestions"))
+    options = NEXT_STEPS if has_suggestions else NEXT_STEPS[1:]
+    # a rejected what-if opens its own panel, so the message sits next to the form
+    if pause.get("error") or st.session_state.get("what_if_problem"):
+        st.session_state.next_step = "Your own what-if"
+    if st.session_state.get("next_step") not in options:
+        st.session_state.next_step = options[0]
+    choice = st.segmented_control("Next step", options, key="next_step", label_visibility="collapsed")
+    if choice == "Suggested changes":
+        suggestions_panel(view, case, pause)
+    elif choice == "Your own what-if":
+        if pause.get("error"):
+            st.error(pause["error"])
+        what_if_form(view, case, pause)
+    else:
+        st.markdown("When you've tried what you want, get your **action plan**: 3 to 5 next steps, based on "
+                    "your strongest scenario. A housing counselor reviews it and signs off.")
+        c1, c2 = st.columns(2)
+        if c1.button("I'm done: make my action plan", type="primary"):
+            act(navigator().reply, view.session_id, {"action": "done"})
+        if c2.button("Stop here (no plan)"):
+            act(navigator().reply, view.session_id, {"action": "give_up"})
 
 
 def review_trail(report: dict | None, expanded: bool = False):
@@ -410,15 +493,16 @@ def echo_what_if(case, pause):
             f"Not right? Ask again from scenario {parent}, or use the form.")
 
 
+
 def suggestions_panel(view, case, pause):
     """The changes the system tried after the baseline (scenario fan-out), each with a Try this button."""
     items = pause.get("suggestions") or []
     if not items:
+        st.caption("No suggested changes for this session.")
         return
     base = scenario(case, case["suggestions"][0]["parent_id"])["label"] if case.get("suggestions") else "Baseline"
-    st.markdown("### Suggested changes")
-    st.caption(f"Tried for you from \"{base}\" with the same models, best first. "
-               "Try one to get its full report.")
+    st.caption(f"Right after your first report, the Navigator tried these changes to \"{base}\" with the same "
+               "models, and ranked them best first. **Try this** gives you the full report for one.")
     tried = {e["detail"]["from_suggestion"]: e["detail"]["scenario_id"] for e in case["events"]
              if e["kind"] == "ran_agents" and "from_suggestion" in e["detail"]}
     for s in items:
@@ -427,12 +511,13 @@ def suggestions_panel(view, case, pause):
             c_text.markdown(f"**{s['number']}. {s['label']}**  \n{s['summary'].split(': ', 1)[-1] if s.get('summary') else ''}")
             if s["number"] in tried:
                 c_btn.caption(f"Tried: scenario {tried[s['number']]}")
-            elif c_btn.button("Try this", key=f"suggestion_{s['number']}", type="primary" if not tried and s["number"] == 1 else "secondary"):
+            elif c_btn.button("Try this", key=f"suggestion_{s['number']}",
+                              type="primary" if not tried and s["number"] == 1 else "secondary"):
                 act(navigator().reply, view.session_id, {"action": "what_if", "suggestion": s["number"]})
 
 
+
 def what_if_form(view, case, pause):
-    st.markdown("### Try a what-if")
     scen_ids = [s["id"] for s in case["scenarios"] if s.get("report")]
     base_id = st.selectbox("Start from scenario", scen_ids, scen_ids.index(pause["scenario_id"]),
                            format_func=lambda i: f"{i}: {scenario(case, i)['label']}")
@@ -446,7 +531,8 @@ def what_if_form(view, case, pause):
                 {"action": "what_if", "text": words.strip(), "from_scenario": base_id})
         st.caption("Or change the numbers:")
     else:
-        st.caption("Change the numbers below. " + NEEDS_CLAUDE.replace("Turn on", "Or turn on"))
+        st.caption("Change any numbers, then **Run what-if**. You get a new report to compare. "
+                   + NEEDS_CLAUDE.replace("Turn on", "To ask in your own words, turn on"))
     base = scenario(case, base_id)["profile"]
     b, f, p = base["borrower"], base["finances"], base["purchase"]
     debts = [d["name"] for d in f["monthly_debts"]]
@@ -455,7 +541,9 @@ def what_if_form(view, case, pause):
         with c1:
             down = st.number_input("Down payment ($)", 0, None, int(p["down_payment"]), 1000)
             price = st.number_input("Price ($)", 1, None, int(p["purchase_price"]), 5000)
-            savings = st.number_input("Savings ($)", 0, None, int(f["savings"]), 1000)
+            savings = st.number_input("Savings ($)", 0, None, int(f["savings"]), 1000,
+                                      help="Cash for the down payment, closing costs and reserves. "
+                                           "The down payment can't be more than this.")
         with c2:
             income = st.number_input("Yearly income ($)", 1, None, int(f["annual_income"]), 1000)
             credit = st.number_input("Credit score", 300, 850, int(b["credit_score"] or 700))
@@ -471,41 +559,42 @@ def what_if_form(view, case, pause):
                                 if p["loan_term_months"] in (360, 240, 180) else 0,
                                 format_func=lambda m: f"{m // 12} years")
         label = st.text_input("Name this scenario (optional)")
-        c_run, c_done, c_quit = st.columns(3)
-        run = c_run.form_submit_button("Run what-if", type="primary")
-        done = c_done.form_submit_button("I'm done: make my action plan")
-        quit_ = c_quit.form_submit_button("Stop here")
-
-    if run:
-        changes = {}
-        for path, new, old in [("purchase.down_payment", down, p["down_payment"]),
-                               ("purchase.purchase_price", price, p["purchase_price"]),
-                               ("finances.savings", savings, f["savings"]),
-                               ("finances.annual_income", income, f["annual_income"]),
-                               ("borrower.credit_score", credit, b["credit_score"] or 700),
-                               ("purchase.property_type", ptype, p["property_type"]),
-                               ("purchase.loan_term_months", term, p["loan_term_months"])]:
-            if new != old:
-                changes[path] = new
-        if fips != p.get("target_county_fips"):
-            changes |= {"purchase.target_state": COUNTIES[fips][0], "purchase.target_county_fips": fips,
-                        "purchase.target_county_name": COUNTIES[fips][1]}
-        if payoff != "(none)":
-            changes["finances.remove_debt"] = payoff
-        if not changes:
-            st.warning("Change at least one value first.")
-            return
-        reply = {"action": "what_if", "changes": changes, "from_scenario": base_id}
-        if label.strip():
-            reply["label"] = label.strip()
-        else:
-            reply["label"] = ", ".join(_describe(k, v) for k, v in changes.items()
-                                       if k not in ("purchase.target_state", "purchase.target_county_name"))
-        act(navigator().reply, view.session_id, reply)
-    if done:
-        act(navigator().reply, view.session_id, {"action": "done"})
-    if quit_:
-        act(navigator().reply, view.session_id, {"action": "give_up"})
+        run = st.form_submit_button("Run what-if", type="primary")
+    problem = st.session_state.pop("what_if_problem", None)
+    if problem:
+        st.error(problem)
+    if not run:
+        return
+    changes = {}
+    for path, new, old in [("purchase.down_payment", down, p["down_payment"]),
+                           ("purchase.purchase_price", price, p["purchase_price"]),
+                           ("finances.savings", savings, f["savings"]),
+                           ("finances.annual_income", income, f["annual_income"]),
+                           ("borrower.credit_score", credit, b["credit_score"] or 700),
+                           ("purchase.property_type", ptype, p["property_type"]),
+                           ("purchase.loan_term_months", term, p["loan_term_months"])]:
+        if new != old:
+            changes[path] = new
+    if fips != p.get("target_county_fips"):
+        changes |= {"purchase.target_state": COUNTIES[fips][0], "purchase.target_county_fips": fips,
+                    "purchase.target_county_name": COUNTIES[fips][1]}
+    if payoff != "(none)":
+        changes["finances.remove_debt"] = payoff
+    # Check here, next to the form, before anything runs
+    if not changes:
+        st.session_state.what_if_problem = "Change at least one value first."
+    elif down > savings:
+        st.session_state.what_if_problem = (
+            f"The down payment ({money(down)}) is more than the savings in this scenario ({money(savings)}). "
+            f"Raise **Savings** to at least {money(down)} too, or choose a smaller down payment.")
+    elif down > price:
+        st.session_state.what_if_problem = f"The down payment ({money(down)}) is more than the price ({money(price)})."
+    if st.session_state.get("what_if_problem"):
+        st.rerun()
+    reply = {"action": "what_if", "changes": changes, "from_scenario": base_id}
+    reply["label"] = label.strip() or ", ".join(_describe(k, v) for k, v in changes.items()
+                                                if k not in ("purchase.target_state", "purchase.target_county_name"))
+    act(navigator().reply, view.session_id, reply)
 
 
 def _describe(path: str, v) -> str:
@@ -523,6 +612,7 @@ def _describe(path: str, v) -> str:
     return f"{names.get(path, path)} {money(v) if path != 'borrower.credit_score' else v}"
 
 
+
 def counselor_review_panel(view, pause):
     if pause.get("error"):
         st.error(pause["error"])
@@ -531,16 +621,21 @@ def counselor_review_panel(view, pause):
     if pause.get("critic_notes"):
         with st.expander("Critic notes"):
             st.markdown("\n".join(f"- {n}" for n in pause["critic_notes"]))
+    st.markdown("**The report the borrower will see**")
     with st.container(border=True):
         st.markdown(pause["report_markdown"])
     if view.case and pause.get("scenario_id") is not None:
         review_trail(scenario(view.case, pause["scenario_id"]).get("report"))
+    st.markdown("**Your decision**")
+    action = st.radio("Decision", ["approve", "annotate", "edit"], horizontal=True, label_visibility="collapsed",
+                      format_func={"approve": "Approve as is", "annotate": "Approve with a note",
+                                   "edit": "Edit the report"}.get, key="review_action")
     with st.form("review"):
-        action = st.radio("Decision", ["approve", "annotate", "edit"], horizontal=True,
-                          format_func={"approve": "Approve as is", "annotate": "Approve with a note",
-                                       "edit": "Edit the report"}.get)
-        note = st.text_area("Note for the case file (needed to annotate)")
-        markdown = st.text_area("Edited report (used only with Edit)", pause["report_markdown"], height=300)
+        note = st.text_area("Note for the case file" + (" (required)" if action == "annotate" else " (optional)"))
+        markdown = pause["report_markdown"]
+        if action == "edit":
+            markdown = st.text_area("Edit the report (Markdown: ## headings, **bold**, - lists)",
+                                    pause["report_markdown"], height=360)
         go = st.form_submit_button("Send to the borrower", type="primary")
     if go:
         reply = {"action": action}
@@ -549,7 +644,7 @@ def counselor_review_panel(view, pause):
         if action == "edit":
             reply["markdown"] = markdown
         if action == "annotate" and not note.strip():
-            st.warning("Add a note to annotate.")
+            st.warning("Add a note to approve with a note.")
             return
         act(navigator().reply, view.session_id, reply)
 
@@ -586,18 +681,15 @@ def ended_panel(view):
 
 # ── Case file ─────────────────────────────────────────────────────────────────
 
-def case_file(view):
-    case = view.case
-    if not case:
-        st.caption("The case file starts once Intake has a complete profile.")
-        return
+
+def scenario_rows(case: dict) -> list[dict]:
     rows = []
     for s in case["scenarios"]:
         d, r, lm, rk = s["derived"], s.get("report") or {}, s.get("lender_match") or {}, s.get("risk") or {}
         rows.append({
             "#": s["id"], "Scenario": s["label"], "From": s.get("parent_id"),
-            "Approval": (r.get("approval_signal") or "—").upper(),
-            "Payments": (r.get("sustainability_signal") or "—").upper(),
+            "Approval": (r.get("approval_signal") or "—").replace("_", " ").upper(),
+            "Payments": (r.get("sustainability_signal") or "—").replace("_", " ").upper(),
             "Best odds": pct(100 * lm["best_approval_probability"], 0) if lm.get("best_approval_probability") else "—",
             "Risk tier": rk.get("tier") or "—",
             "DTI": pct(d.get("dti_pct")), "LTV": pct(d.get("ltv_pct")),
@@ -606,8 +698,17 @@ def case_file(view):
             "Reran": ", ".join(s.get("rerun") or []) or "—",
             "Report": r.get("status", "—"),
         })
+    return rows
+
+
+def case_file(view):
+    case = view.case
+    if not case:
+        st.caption("The case file starts once Intake has a complete profile.")
+        return
+    st.caption("Everything the Navigator did in this session, for the counselor and for audit.")
     st.markdown("**Scenarios**")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(scenario_rows(case)), hide_index=True, width="stretch")
     with_reports = [s["id"] for s in case["scenarios"] if s.get("report")]
     if with_reports:
         sid = st.selectbox("Open a scenario's report", with_reports, len(with_reports) - 1,
@@ -685,69 +786,196 @@ def last_round(case: dict | None) -> tuple[str, ...]:
     return tuple(ev.get("agents") or ()) + fanout + ("explainer", "critic")
 
 
+FLOW_FILL = {"person": "#fde68a", "agent": "#dbeafe", "model": "#e5e7eb", "fanout": "#dcfce7"}
+
+
+@st.cache_data
+def flow_dot(ran: tuple[str, ...] = ()) -> str:
+    """The same graph as the code, drawn for people: numbered steps in plain words, the parallel
+    specialists grouped, loops labelled. Steps in `ran` are outlined in red."""
+    lit = lambda *names: any(n in ran for n in names)  # noqa: E731
+    def node(key, label, kind, *names, shape="box"):
+        hot = ', color="#b91c1c", penwidth=3' if lit(*(names or (key,))) else ""
+        return f'{key} [label="{label}", fillcolor="{FLOW_FILL[kind]}", shape={shape}{hot}];'
+    return "\n".join([
+        "digraph Flow {",
+        'rankdir=TB; nodesep=0.35; ranksep=0.42; bgcolor="transparent"; compound=true;',
+        'node [style="rounded,filled", fontname="Helvetica", fontsize=15, color="#9ca3af", penwidth=1, margin="0.22,0.1"];',
+        'edge [color="#6b7280", penwidth=1.4, arrowsize=0.8, fontname="Helvetica", fontsize=13, fontcolor="#4b5563"];',
+        node("you", "Borrower\\na persona, a form, or own words", "person", shape="oval"),
+        node("intake", "1  Intake\\nchecks the profile, asks what's missing", "agent"),
+        "subgraph cluster_spec {",
+        'label="2  Specialists, in parallel"; style="rounded,dashed"; color="#9ca3af"; fontname="Helvetica"; fontsize=15; fontcolor="#374151";',
+        node("lender_match", "Lender Match\\napproval odds by lender", "model"),
+        node("risk", "Risk\\nchance of falling behind", "model"),
+        node("policy", "Policy\\nFannie Mae rules that apply", "model"),
+        "}",
+        node("fanout", "3  Suggested changes\\ntries a few in parallel, ranks them", "fanout",
+             "suggest_levers", "score_lever", "rank_levers"),
+        node("explainer", "4  Explainer\\nwrites the report", "agent"),
+        node("critic", "5  Critic\\nchecks every number and word", "agent"),
+        node("review", "Counselor review\\nonly when something is flagged", "person", "counselor_review"),
+        node("borrower", "6  Borrower reads the report", "person", "await_borrower"),
+        node("whatif", "What-if\\nreruns only what the change affects", "agent", "apply_what_if"),
+        node("plan", "7  Action plan", "agent", "action_plan"),
+        node("signoff", "8  Counselor signs off", "person", "counselor_signoff"),
+        'you -> intake; intake -> intake [label=" missing info", style=dashed];',
+        'intake -> risk [lhead=cluster_spec];',
+        'risk -> fanout [ltail=cluster_spec, label=" first report"];',
+        'fanout -> explainer; risk -> explainer [ltail=cluster_spec, style=dashed, label=" later reports"];',
+        'explainer -> critic; critic -> explainer [style=dashed, label=" sent back"];',
+        'critic -> borrower [label=" passed"]; critic -> review [style=dashed, label=" flagged"];',
+        'review -> borrower [label=" approved"];',
+        'borrower -> whatif [label=" what if...?"]; whatif -> risk [lhead=cluster_spec, style=dashed, label=" affected agents"];',
+        'borrower -> plan [label=" I\'m done"]; plan -> signoff;',
+        "}",
+    ])
+
+
 def graph_tab(case: dict | None = None):
-    st.caption("The agent graph, drawn from the code. Solid arrows always run; dashed arrows are "
-               "decisions (which agents to rerun, whether to escalate, whether the borrower is done). "
-               "Lender Match, Risk and Policy run in parallel; score_lever runs once per suggested "
-               "change, in parallel.")
-    legend = {}
-    for fill, kind in NODE_GROUPS.values():
-        legend.setdefault(kind, fill)
-    st.markdown("  ".join(f'<span style="background:{fill};padding:2px 8px;border-radius:6px;'
-                          f'border:1px solid #d1d5db">{kind}</span>' for kind, fill in legend.items()),
-                unsafe_allow_html=True)
     ran = last_round(case)
-    if ran:
-        st.caption("Outlined in red: what ran for the latest scenario: " + ", ".join(ran) + ".")
-    st.graphviz_chart(graph_dot(ran), width="stretch")
+    st.markdown("#### How the Navigator works")
+    st.caption("Each box is an agent or a person. Numbers show the order; dashed arrows only happen "
+               "sometimes. Lender Match, Risk and Policy work at the same time."
+               + (" **Outlined in red: what ran for the latest scenario.**" if ran else ""))
+    st.markdown("  ".join(f'<span style="background:{fill};padding:3px 10px;border-radius:8px;'
+                          f'border:1px solid #d1d5db;font-size:0.9rem">{kind}</span>'
+                          for kind, fill in [("a person", FLOW_FILL["person"]), ("an agent", FLOW_FILL["agent"]),
+                                             ("a trained model", FLOW_FILL["model"]),
+                                             ("suggested changes", FLOW_FILL["fanout"])]),
+                unsafe_allow_html=True)
+    st.graphviz_chart(flow_dot(ran), width="stretch")
+    with st.expander("Technical view: the LangGraph graph exactly as compiled"):
+        st.caption("Every node and edge in `navigator/graph.py`. Solid arrows always run; dashed arrows "
+                   "are decisions. score_lever runs once per suggested change, in parallel.")
+        st.graphviz_chart(graph_dot(ran), width="stretch")
+
+
+# ── Guidance: where you are and what to do next ───────────────────────────────
+
+STEPS = ["Your details", "Your report", "Try what-ifs", "Action plan", "Counselor sign-off"]
+VIEWS = ["Borrower", "Counselor", "Case file", "How it works"]
+START_VIEWS = ["Start", "How it works"]
+
+STYLE = """<style>
+div[data-testid="InputInstructions"] { display: none !important; }
+.mrn-card { border-radius: 12px; padding: 12px 18px; margin: 2px 0 12px; }
+.mrn-q { font-size: 0.95rem; opacity: 0.85; }
+.mrn-sig { font-size: 1.55rem; font-weight: 700; letter-spacing: 0.02em; }
+.mrn-steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
+.mrn-step { padding: 5px 12px; border-radius: 999px; font-size: 0.88rem; background: #f3f4f6; color: #6b7280; }
+.mrn-step.done { background: #dcfce7; color: #166534; }
+.mrn-step.now { background: #b91c1c; color: #ffffff; font-weight: 600; }
+.mrn-how { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; height: 100%; }
+.mrn-how b { display: block; margin-bottom: 4px; }
+</style>"""
+
+
+def stage(view) -> int:
+    if view.ended:
+        return len(STEPS)
+    kind = view.pause["type"]
+    reports = sum(1 for s in (view.case or {}).get("scenarios", []) if s.get("report"))
+    return {"intake_questions": 0, "counselor_review": 1, "counselor_signoff": 4}.get(
+        kind, 2 if reports > 1 else 1)
+
+
+def stepper(i: int):
+    chips = "".join(f'<span class="mrn-step {"done" if n < i else "now" if n == i else ""}">'
+                    f'{"✓ " if n < i else ""}{n + 1}. {name}</span>' for n, name in enumerate(STEPS))
+    st.markdown(f'<div class="mrn-steps">{chips}</div>', unsafe_allow_html=True)
+
+
+def guide(view, viewing: str) -> str | None:
+    """One line: what this screen is for and what to do now."""
+    if view.ended:
+        return "All done. The action plan is below; the **Case file** shows everything that happened."
+    pause = view.pause
+    kind, role = pause["type"], pause["role"]
+    if viewing == "Borrower" and role == "counselor":
+        return ("A housing counselor checks this report before you see it, because something was flagged. "
+                "In this demo you play the counselor too: switch to **Counselor** above.") \
+            if kind == "counselor_review" else \
+            "Your action plan is with a housing counselor for sign-off. Switch to **Counselor** above."
+    if viewing == "Counselor" and role == "borrower":
+        return "Nothing to review right now: the borrower has the next step. Switch to **Borrower** above."
+    return {
+        "intake_questions": "**Now:** answer the questions below, so the Navigator can check lenders and risk.",
+        "report": "**Now:** read your two answers and the report. Then, under *What would you like to do next?*, "
+                  "try a suggested change or your own what-if (each gives a new report to compare), "
+                  "or finish to get your action plan.",
+        "counselor_review": "**You're the counselor:** read why this report was flagged, then approve it, "
+                            "add a note, or edit it before the borrower sees it.",
+        "counselor_signoff": "**You're the counselor:** check the action plan, edit any step, and sign off.",
+    }.get(kind)
+
+
+def follow_turn(view):
+    """Show the view of whoever has the next step, each time the turn changes (the user can still switch)."""
+    pause = view.pause or {}
+    turn = (view.session_id, pause.get("type"), pause.get("scenario_id"), len((view.case or {}).get("events", [])))
+    if st.session_state.get("turn") != turn:
+        if st.session_state.get("turn") is not None:
+            scroll_to_top()                           # a new step: start reading it from the top
+        st.session_state.turn = turn
+        st.session_state.view_as = "Counselor" if pause.get("role") == "counselor" else "Borrower"
 
 
 # ── Page ──────────────────────────────────────────────────────────────────────
 
 def main():
     st.set_page_config(page_title="Mortgage Readiness Navigator", layout="wide")
+    st.html(STYLE)
     st.title("Mortgage Readiness Navigator")
     sidebar()
     if st.session_state.get("flash"):
         st.error(st.session_state.pop("flash"))
     view = st.session_state.get("view")
     if not view:
-        start_tab, graph = st.tabs(["Start", "Graph"])
-        with start_tab:
-            start_screen()
-        with graph:
+        if st.session_state.get("view_as") not in START_VIEWS:
+            st.session_state.view_as = "Start"
+        page = st.segmented_control("Show", START_VIEWS, key="view_as", label_visibility="collapsed")
+        if page == "How it works":
             graph_tab()
+        else:
+            start_screen()
         return
 
+    follow_turn(view)
     pause = view.pause
+    stepper(stage(view))
     who = ROLE_LABEL.get(view.waiting_on) if pause else None
+    c_view, c_who = st.columns([3, 2])
+    with c_view:
+        page = st.segmented_control("View as", VIEWS, key="view_as", label_visibility="collapsed")
     if pause:
-        st.markdown(f"Session `{view.session_id}` · waiting on the **{who}**")
-    tabs = st.tabs(["Borrower", "Counselor", "Case file", "Graph"])
-    with tabs[0]:
-        if view.ended:
-            ended_panel(view)
-        elif pause["role"] == "borrower" and pause["type"] == "intake_questions":
+        c_who.markdown(f"Next step: **{who}** · session `{view.session_id}`")
+    tip = guide(view, page) if page in ("Borrower", "Counselor") else None
+    if tip:
+        st.info(tip)
+        if pause and page == "Borrower" and pause["role"] == "counselor":
+            st.button("Switch to the Counselor view", on_click=lambda: st.session_state.update(view_as="Counselor"))
+        if pause and page == "Counselor" and pause["role"] == "borrower":
+            st.button("Switch to the Borrower view", on_click=lambda: st.session_state.update(view_as="Borrower"))
+
+    if page == "Case file":
+        case_file(view)
+    elif page == "How it works":
+        graph_tab(view.case)
+    elif view.ended:
+        ended_panel(view)
+    elif page == "Borrower" and pause["role"] == "borrower":
+        if pause["type"] == "intake_questions":
             intake_panel(view, pause)
-        elif pause["role"] == "borrower":
-            borrower_panel(view, pause)
         else:
-            st.info("Waiting on the counselor. Open the **Counselor** tab.")
-    with tabs[1]:
-        if view.ended:
-            ended_panel(view)
-        elif pause["role"] != "counselor":
-            st.info("Nothing to review right now. The borrower has the next step.")
-        elif pause["type"] == "intake_questions":
+            borrower_panel(view, pause)
+    elif page == "Counselor" and pause["role"] == "counselor":
+        if pause["type"] == "intake_questions":
             intake_panel(view, pause)
         elif pause["type"] == "counselor_review":
             counselor_review_panel(view, pause)
         elif pause["type"] == "counselor_signoff":
             signoff_panel(view, pause)
-    with tabs[2]:
-        case_file(view)
-    with tabs[3]:
-        graph_tab(view.case)
 
 
 main()
