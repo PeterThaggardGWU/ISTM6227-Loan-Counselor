@@ -43,7 +43,12 @@ def _understand(answer, raw: dict, asked: list[str]) -> tuple[dict, str | None]:
     if not text.strip():
         return raw, "I didn't get an answer. Please answer the questions above."
     try:
-        return merge(raw, extract_profile(text, raw, asked)), None
+        got = extract_profile(text, raw, asked)
+        if "finances.monthly_debts" in asked and not (got.get("finances") or {}).get("monthly_debts"):
+            # Asked about debts and none came back: the answer was "none" (or said nothing about
+            # them). Record no debts so the question isn't repeated; the summary shows it to check.
+            got = merge(got, {"finances": {"monthly_debts": []}})
+        return merge(raw, got), None
     except LLMUnavailable:
         return raw, ("I can't read free-text answers right now. Please answer field by field, "
                      "for example {\"purchase\": {\"target_state\": \"MD\"}}.")

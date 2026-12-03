@@ -107,8 +107,10 @@ def apply_what_if(state):
             return _reject(case, "I can't read free-text what-ifs right now. Please send the changes as fields, "
                                  "for example {\"purchase.down_payment\": 90000}.")
         if draft.unparsed:
-            return _reject(case, f"I couldn't turn \"{draft.unparsed}\" into a number. Can you say it as an "
-                                 "amount, for example a new income or down payment?")
+            # Claude's own words say why (too vague, or something not in the profile)
+            return _reject(case, f"I couldn't do all of that: {draft.unparsed.strip().rstrip('.')}. Try saying "
+                                 "it another way, with amounts (for example \"put $90,000 down\"), or use the "
+                                 "form below.")
         changes, label = changes_dict(draft), label or draft.label
 
     if not changes:
