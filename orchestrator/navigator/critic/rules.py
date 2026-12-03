@@ -11,6 +11,8 @@
 6. No protected-trait words
 7. No steering language toward or away from a lender or neighborhood
 8. An LLM narrative stays short (NARRATIVE_MAX_WORDS): the numbers section already lists the figures
+9. An LLM narrative has its three parts, and names a real risk factor and the change ranked first (quality.py)
+10. An LLM narrative reads at about an 8th-grade level (READABILITY_MAX_GRADE, quality.py)
 
 check_text() runs rules 1, 6 and 7 on any text (the action plan uses it too).
 """
@@ -22,6 +24,7 @@ from mrn_shared import Citation, Report
 
 from .. import config
 from ..explainer.template import DISCLAIMER, signal_label
+from .quality import coverage, reading_grade
 
 DECISION = re.compile(
     r"\b(you\s*(?:'re|'ll|are|will|would|should)\s+(?:be\s+|get\s+)?(?:approved|denied|rejected|declined)"
@@ -119,4 +122,10 @@ def review(report: Report, policy_citations: list[Citation]) -> list[str]:
     if report.writer == "llm" and words > config.NARRATIVE_MAX_WORDS:
         fixes.append(f"The explanation is {words} words; keep it under {config.NARRATIVE_MAX_WORDS}. "
                      "Don't restate the numbers section or the payment parts: explain what they mean.")
+    if report.writer == "llm":
+        fixes += coverage(report.narrative, report.facts)                          # rule 9
+        grade = reading_grade(" ".join(report.narrative))                          # rule 10
+        if grade > config.READABILITY_MAX_GRADE:
+            fixes.append(f"The explanation reads at about grade {grade:g}; aim for grade 8: shorter "
+                         "sentences and everyday words.")
     return fixes

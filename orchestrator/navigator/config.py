@@ -51,6 +51,7 @@ MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "6"))        # scenarios per sessi
 SUGGEST_LEVERS = os.environ.get("SUGGEST_LEVERS", "on").lower() not in ("off", "0", "false")  # scenario fan-out
 MAX_SUGGESTIONS = int(os.environ.get("MAX_SUGGESTIONS", "3"))
 NARRATIVE_MAX_WORDS = int(os.environ.get("NARRATIVE_MAX_WORDS", "250"))  # Critic rule 8, LLM drafts only
+READABILITY_MAX_GRADE = float(os.environ.get("READABILITY_MAX_GRADE", "10"))  # Critic rule 10; the prompt aims for 8
 MAX_REVISIONS = int(os.environ.get("MAX_REVISIONS", "2"))  # Explainer-Critic rounds per report (design §7.6)
 
 # Traffic-light thresholds for "Can you get approved?" (best lender approval odds).

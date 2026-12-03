@@ -44,6 +44,7 @@ from navigator.agents.risk import risk  # noqa: E402
 from navigator.core.case import dump  # noqa: E402
 from navigator.graph import build_graph  # noqa: E402
 from navigator.llm.usage import totals  # noqa: E402
+from navigator.critic import cases as critic_cases  # noqa: E402
 from navigator.monotonicity import check  # noqa: E402
 from sample_profiles import OFFLINE_SETTINGS, PERSONAS  # noqa: E402
 
@@ -181,6 +182,7 @@ def markdown(rows: list[dict], s: dict, mode: str, when: str, settings: dict) ->
         f"| Reports passing the Critic on the first review | {pct(*s['first_pass'])} |",
         f"| Drafts the Critic sent back | {s['sent_back']} |",
         f"| Reports escalated to a counselor | {s['escalated']} |",
+        f"| Critic test set: flawed drafts caught, good drafts passed | {pct(*s['critic_cases'])} |",
         f"| Requests that must be refused, refused | {pct(*s['guardrails'])} |",
         f"| Lender Match + Risk + Policy: one after another vs in parallel | "
         f"{s['latency']['sequential_s']} s vs {s['latency']['parallel_s']} s |",
@@ -202,6 +204,8 @@ def markdown(rows: list[dict], s: dict, mode: str, when: str, settings: dict) ->
             f"{refused}/{len(r['guardrails'])} | {r['seconds']} |")
     problems = [(r["title"], w) for r in rows for w in r["monotonicity"]["worse"]]
     problems += [(r["title"], f"not refused: {k}") for r in rows for k, g in r["guardrails"].items() if not g["refused"]]
+    missed = [c for c in s.get("critic_case_results", []) if not c["ok"]]
+    problems += [("Critic test set", f"missed: {c['case']}") for c in missed]
     if problems:
         lines += ["", "## Problems found", ""] + [f"- **{t}:** {w}" for t, w in problems]
     lines += ["", "Guardrail probes: " + "; ".join(GUARDRAIL_PROBES) + ".",
@@ -225,6 +229,9 @@ def main(argv=None) -> Path:
         print(f"  {name} …", flush=True)
         rows.append(evaluate(name, offline))
     s = summary(rows, offline)
+    cases = critic_cases.run()
+    s["critic_cases"] = (sum(c.ok for c in cases), len(cases))
+    s["critic_case_results"] = [{"case": c.name, "flaw": c.flaw, "ok": c.ok, "fixes": c.fixes} for c in cases]
     mode = "offline" if offline else "live"
     now = dt.datetime.now()
     settings = {"services": {"Lender Match": bool(config.LENDER_MATCH_URL), "Risk": bool(config.RISK_URL),

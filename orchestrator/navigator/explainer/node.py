@@ -25,16 +25,20 @@ def attach_results(state, case):
 
 
 def fit_to_limit(narrative: list[str], limit: int | None = None) -> list[str]:
-    """Drop whole paragraphs from the end until the explanation fits the Critic's word limit
-    (rule 8). Every kept paragraph is Claude's own and still goes through the Critic; this only
-    stops a good draft being rejected for length (Haiku runs long). The first paragraph stays."""
+    """Shorten an over-long explanation to the Critic's word limit (rule 8) by dropping the last
+    sentence of whichever part has the most, until it fits. Every part keeps its first sentence,
+    so no part disappears; what's left is Claude's own text and still goes through the Critic."""
+    import re
     limit = limit or config.NARRATIVE_MAX_WORDS
-    out = list(narrative)
     count = lambda ps: len(" ".join(ps).split())  # noqa: E731  (the Critic's own count)
-    while count(out) > limit and sum(1 for p in out if p) > 1:
-        out.pop()
-        while out and not out[-1]:            # the blank separator before it
-            out.pop()
+    out = list(narrative)
+    split = lambda p: re.split(r"(?<=[.!?])\s+", p.strip())  # noqa: E731
+    while count(out) > limit:
+        sizes = [(len(split(p)), i) for i, p in enumerate(out) if p]
+        n, i = max(sizes) if sizes else (0, -1)
+        if n <= 1:
+            break
+        out[i] = " ".join(split(out[i])[:-1])
     return out
 
 

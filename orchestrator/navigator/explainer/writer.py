@@ -12,6 +12,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from typing import Optional
+
 from pydantic import BaseModel, Field
 
 from mrn_shared import Citation
@@ -21,8 +23,36 @@ from ..llm import structured
 
 
 class NarrativeDraft(BaseModel):
-    paragraphs: list[str] = Field(
-        description="3 to 6 short paragraphs or markdown bullet lists. No headings for signals.")
+    """The same three short parts every time (four for a what-if), so every report reads the
+    same way: where you stand, why, what would help."""
+    where_you_stand: str = Field(
+        description="1-2 short sentences: both answers in plain words, naming the estimated approval odds and "
+                    "the risk tier.")
+    what_changed: Optional[str] = Field(
+        None, description="Only when facts include previous_scenario: 1-2 sentences on what this change moved, "
+                          "quoting previous_* and current values. Otherwise null.")
+    why: str = Field(
+        description="1-3 short sentences: the biggest risk factor or two (risk_factor_N) and why each matters. "
+                    "If payment risk was not assessed, say why instead.")
+    what_would_help: str = Field(
+        description="1-3 short sentences: the change ranked first (suggestion_1) and what it moves, offered as "
+                    "an option; otherwise one or two what_if_idea_N. Plus which figures are estimates, if any.")
+
+
+# Part labels as they appear in the report, in order (the Critic checks them, rule 9).
+PARTS = [("where_you_stand", "Where you stand"), ("what_changed", "What changed"),
+         ("why", "Why"), ("what_would_help", "What would help")]
+REQUIRED_PARTS = ("Where you stand", "Why", "What would help")
+
+
+def to_paragraphs(draft: NarrativeDraft) -> list[str]:
+    """The parts as labelled paragraphs, blank lines between, e.g. '**Why:** ...'."""
+    out: list[str] = []
+    for key, title in PARTS:
+        text = (getattr(draft, key) or "").strip()
+        if text:
+            out += [f"**{title}:** {text}", ""]
+    return out[:-1]
 
 
 PROMPT_FILE = Path(__file__).resolve().parents[2] / "prompts" / "explainer.md"
@@ -44,4 +74,4 @@ def write_narrative(facts: dict, rules: dict, citations: list[Citation], fixes: 
     }, indent=1)
     draft = structured(NarrativeDraft, system=system_prompt(), user=user,
                        model=config.EXPLAINER_MODEL, effort="medium")
-    return [p for para in draft.paragraphs for p in (para.strip(), "") if para.strip()][:-1] or []
+    return to_paragraphs(draft)
