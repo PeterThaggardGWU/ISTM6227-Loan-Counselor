@@ -33,7 +33,8 @@ class DebtDraft(BaseModel):
 class ProfileDraft(BaseModel):
     """Every field optional: only what the text actually states."""
     num_borrowers: Optional[int] = None
-    credit_score: Optional[int] = Field(None, description="If a range is given, its midpoint")
+    credit_score: Optional[int] = Field(
+        None, description="The credit score the borrower mentions, e.g. 'about 715' -> 715; a range -> its midpoint")
     first_time_buyer: Optional[bool] = None
     annual_income: Optional[float] = Field(None, description="Dollars per year, all borrowers")
     savings: Optional[float] = Field(None, description="Dollars")
@@ -60,6 +61,8 @@ Rules:
 - Location: a two-letter state code, plus the county or city name without the state.
   "Montgomery County, MD" -> target_state "MD", target_county_name "Montgomery County".
   "Arlington, Virginia" -> target_state "VA", target_county_name "Arlington". "DC" -> "DC".
+- Credit score: any score mentioned, as a number. "credit score about 715" -> 715,
+  "my score is in the low 700s" -> 710, "between 680 and 720" -> 700.
 - Debts: one entry for each recurring payment mentioned (car loan, student loans, credit cards,
   personal loans), with its monthly payment and, if stated, the amount still owed.
   "$776 a month on my car with 18k left" -> {"name": "car loan", "monthly_payment": 776, "balance": 18000}.
