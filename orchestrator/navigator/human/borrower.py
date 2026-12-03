@@ -145,7 +145,9 @@ def apply_what_if(state):
     case.scenarios.append(scen)
     case.status = "running"
     case.log("ran_agents", scenario_id=new_id, agents=to_run, changes=changes,
-             **({"from_suggestion": picked.id} if picked is not None else {}))
+             **({"from_suggestion": picked.id} if picked is not None else {}),
+             # a plain-English what-if keeps the borrower's words, so the UI can echo what was understood
+             **({"asked": reply["text"]} if reply.get("text") and picked is None and not reply.get("changes") else {}))
     return {"case": dump(case), "to_run": to_run, "lender_match": None, "risk": None, "policy": None,
             "draft": None, "critic": None, "revisions": 0, "reply_error": None, "llm_flags": [],
             "escalation": []}

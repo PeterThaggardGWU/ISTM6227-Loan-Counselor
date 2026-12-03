@@ -130,3 +130,22 @@ def test_live_session_with_claude(session, monkeypatch):
     print("\n" + rep["markdown"] + f"\n\nwriter={rep['writer']} fallback={rep['fallback_reason']} "
           f"critic_rounds={rep['critic_rounds']}")
     assert rep["writer"] == "llm", rep["fallback_reason"]
+
+
+@pytest.mark.skipif(os.environ.get("RUN_LIVE_LLM") != "1", reason="spends API credit; set RUN_LIVE_LLM=1")
+def test_live_plain_english_what_if_and_intake(monkeypatch):
+    """M2 with real Claude: the Montgomery what-if and a first description become the right fields."""
+    from mrn_shared import BorrowerProfile
+    from sample_profiles import TOWNHOUSE_MONTGOMERY_PUD
+
+    from navigator.intake.extractor import changes_dict, extract_profile, parse_what_if
+    monkeypatch.setattr(config, "NAVIGATOR_LLM", "on")
+    prof = BorrowerProfile.model_validate(TOWNHOUSE_MONTGOMERY_PUD)
+    with client.track() as calls:
+        changes = changes_dict(parse_what_if("what if I put 20% down and pay off the car?", prof))
+        got = extract_profile("I make about 120k and have 90k saved. Looking at a $450K townhouse in "
+                              "Montgomery County, MD, not sure if it's a condo.", {})
+    print("\nwhat-if:", changes, "\nintake:", got, "\nusage:", calls)
+    assert changes == {"purchase.down_payment": 90000, "finances.remove_debt": "car loan"}
+    assert got["finances"] == {"annual_income": 120000, "savings": 90000}
+    assert got["purchase"]["purchase_price"] == 450000 and got["purchase"]["property_type"] == "townhouse"

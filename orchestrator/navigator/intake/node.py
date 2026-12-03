@@ -80,6 +80,7 @@ def intake(state):
         "problems": problems,
         "error": state.get("intake_error"),
         "how_to_reply": "Free text, or a nested dict of fields, e.g. {'purchase': {'target_state': 'MD'}}",
+        "understood": raw,                 # what Intake has so far, so the borrower can correct it
     })
     raw, error = _understand(answer, raw, [q["field"] for q in questions])
     return {"profile_input": raw, "intake_turns": turns + 1, "intake_error": error, "intake_done": False}

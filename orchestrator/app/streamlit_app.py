@@ -7,8 +7,9 @@ Run from orchestrator/, with the venv active:
 - Lender Match, Risk and Policy are used when their services answer at the URLs in the
   sidebar. A service that isn't running uses its stand-in, or, with "Use stand-ins" off,
   is reported as not assessed (demo step 6).
-- Claude is off by default (rule-based wording). The sidebar switch turns it on when
-  ANTHROPIC_API_KEY is set; each report then costs a few Claude calls.
+- Claude is off by default (forms and rule-based wording). The sidebar switch turns it on
+  when ANTHROPIC_API_KEY is set: then the borrower can also type in plain English (their
+  situation, answers to Intake, what-ifs), and each report costs a few Claude calls.
 - The Graph tab draws the agent graph from the code, offline.
 Sessions are kept in navigator_sessions.sqlite (D11), so a page refresh doesn't lose them.
 """
@@ -121,9 +122,10 @@ def sidebar():
              "would in production (demo step 6: stop the Risk service and rerun).")
     has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
     use_claude = st.sidebar.toggle(
-        "Claude writes the explanation", False, disabled=not has_key,
-        help="Claude writes the explanation and the Critic reviews it (a few Claude calls per report). "
-             "Off: rule-based wording, no API calls." if has_key else
+        "Use Claude (plain English in, explanations out)", False, disabled=not has_key,
+        help="Claude reads what you type in your own words (Intake answers and what-ifs), writes the "
+             "explanation, and the Critic reviews it: a few Claude calls per report. Off: forms and "
+             "rule-based wording, no API calls." if has_key else
              "Set ANTHROPIC_API_KEY before starting the app to turn this on.")
     # A service that isn't running is switched off (so its stand-in answers at once) unless
     # stand-ins are off: then the URL stays and the failed call is reported as not assessed.
@@ -161,15 +163,22 @@ def sidebar():
 # ── Start: a persona or the borrower's own numbers ────────────────────────────
 
 OWN_NUMBERS = "own"
+IN_WORDS = "words"
+START_LABELS = {OWN_NUMBERS: "Enter my own numbers", IN_WORDS: "Describe my situation in my own words"}
+NEEDS_CLAUDE = ("Turn on **Use Claude** in the sidebar to type in your own words "
+                "(it needs ANTHROPIC_API_KEY set before the app starts).")
 
 
 def start_screen():
     st.subheader("New session")
-    names = [*PERSONAS, OWN_NUMBERS]
+    names = [*PERSONAS, OWN_NUMBERS, IN_WORDS]
     pick = st.selectbox("Borrower", names, names.index(DEFAULT_PERSONA),
-                        format_func=lambda n: PERSONAS[n]["title"] if n in PERSONAS else "Enter my own numbers")
+                        format_func=lambda n: PERSONAS[n]["title"] if n in PERSONAS else START_LABELS[n])
     if pick == OWN_NUMBERS:
         start_form()
+        return
+    if pick == IN_WORDS:
+        describe_form()
         return
     persona = PERSONAS[pick]
     st.caption(f"Demo persona (fictional). {persona['shows']}")
@@ -178,6 +187,21 @@ def start_screen():
         st.caption("Scripted what-if for the demo: " + "; ".join(w["label"] for w in persona["what_ifs"]))
     if st.button("Start session", type="primary"):
         act(navigator().start, copy.deepcopy(persona["profile"]))
+
+
+def describe_form():
+    st.caption("Say what you know: income, savings, debts, where and what you want to buy, the price and "
+               "the down payment. Intake asks about anything missing. Don't include personal details "
+               "like age, race or marital status; they're never used.")
+    if not config.llm_enabled():
+        st.info(NEEDS_CLAUDE)
+    with st.form("describe"):
+        text = st.text_area("Your situation", height=140, placeholder=(
+            "I make about 120k a year and have 90k saved. I want a townhouse in Montgomery County, MD "
+            "around 450k with 15% down. I pay $776 a month on my car (18k left) and $250 on student loans."))
+        go = st.form_submit_button("Start session", type="primary", disabled=not config.llm_enabled())
+    if go and text.strip():
+        act(navigator().start, {}, None, text.strip())
 
 
 def profile_summary(profile: dict) -> str:
@@ -255,6 +279,17 @@ def intake_panel(view, pause):
     st.info(pause.get("message") or "A few more details first.")
     if pause.get("error"):
         st.error(pause["error"])
+    if pause.get("understood"):
+        with st.expander("What I have so far (check it)", expanded=True):
+            st.markdown(profile_summary(pause["understood"]))
+    if config.llm_enabled():
+        with st.form("intake_words"):
+            words = st.text_input("Answer in your own words",
+                                  placeholder="e.g. it's a PUD, and I make about 120k a year")
+            said = st.form_submit_button("Send", type="primary")
+        if said and words.strip():
+            act(navigator().reply, view.session_id, {"text": words.strip()})
+        st.caption("Or answer field by field:")
     answer: dict = {}
     with st.form("intake"):
         for q in pause["questions"]:
@@ -304,12 +339,26 @@ def borrower_panel(view, pause):
     if pause.get("message"):
         st.warning(pause["message"])
     st.markdown(f"### {pause['label']}" + ("  :green[(reviewed by a counselor)]" if pause.get("counselor_reviewed") else ""))
+    echo_what_if(case, pause)
     report_header(pause)
     with st.container(border=True):
         st.markdown(pause["report_markdown"])
     suggestions_panel(view, case, pause)
     st.divider()
     what_if_form(view, case, pause)
+
+
+def echo_what_if(case, pause):
+    """For a what-if typed in plain English: what was asked and what it was understood as."""
+    ev = next((e["detail"] for e in reversed(case["events"]) if e["kind"] == "ran_agents"
+               and e["detail"].get("scenario_id") == pause.get("scenario_id")), None)
+    if not ev or not ev.get("asked"):
+        return
+    understood = "; ".join(_describe(k, v) for k, v in ev["changes"].items()
+                           if k not in ("purchase.target_state", "purchase.target_county_name"))
+    parent = scenario(case, pause["scenario_id"]).get("parent_id")
+    st.info(f"You asked: \"{ev['asked']}\"  \nI understood: **{understood}**.  \n"
+            f"Not right? Ask again from scenario {parent}, or use the form.")
 
 
 def suggestions_panel(view, case, pause):
@@ -338,6 +387,17 @@ def what_if_form(view, case, pause):
     scen_ids = [s["id"] for s in case["scenarios"] if s.get("report")]
     base_id = st.selectbox("Start from scenario", scen_ids, scen_ids.index(pause["scenario_id"]),
                            format_func=lambda i: f"{i}: {scenario(case, i)['label']}")
+    if config.llm_enabled():
+        with st.form(f"what_if_words_{base_id}"):
+            words = st.text_input("Ask in your own words",
+                                  placeholder="e.g. what if I put 20% down and pay off the car?")
+            asked = st.form_submit_button("Ask", type="primary")
+        if asked and words.strip():
+            act(navigator().reply, view.session_id,
+                {"action": "what_if", "text": words.strip(), "from_scenario": base_id})
+        st.caption("Or change the numbers:")
+    else:
+        st.caption("Change the numbers below. " + NEEDS_CLAUDE.replace("Turn on", "Or turn on"))
     base = scenario(case, base_id)["profile"]
     b, f, p = base["borrower"], base["finances"], base["purchase"]
     debts = [d["name"] for d in f["monthly_debts"]]
