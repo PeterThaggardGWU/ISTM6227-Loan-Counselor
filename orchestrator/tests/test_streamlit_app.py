@@ -295,3 +295,8 @@ def test_graph_outlines_what_ran_last(app):
     spec = app.get("graphviz_chart")[0].proto.spec
     assert '"lender_match" [label="lender_match", fillcolor="#e5e7eb", penwidth=3' in spec
     assert '"apply_what_if" [label="apply_what_if", fillcolor="#ffffff"]' in spec
+
+
+def test_intake_says_how_to_answer_in_words_when_claude_is_off(app):
+    _button(app, "Start session").click().run()
+    assert any("type in your own words" in c.value for c in app.caption)

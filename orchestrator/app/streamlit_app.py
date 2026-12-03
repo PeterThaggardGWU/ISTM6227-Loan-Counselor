@@ -309,6 +309,8 @@ def intake_panel(view, pause):
         if said and words.strip():
             act(navigator().reply, view.session_id, {"text": words.strip()})
         st.caption("Or answer field by field:")
+    else:
+        st.caption("Answer below. " + NEEDS_CLAUDE.replace("Turn on", "Or turn on"))
     answer: dict = {}
     with st.form("intake"):
         for q in pause["questions"]:
