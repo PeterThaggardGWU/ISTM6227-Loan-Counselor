@@ -100,7 +100,7 @@ From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
    "stand-in"; **Recheck services** after starting one.
 2. `streamlit run app/streamlit_app.py` from `orchestrator/`.
 3. On **Start**, pick a persona (or enter your own numbers) and click **Start session**.
-   The **Borrower** tab has the report, "How this report was checked", the suggested
+   The **Borrower** tab has the report, "How it was checked", the suggested
    changes and the what-if form; the **Counselor** tab has reviews and sign-off; the
    **Case file** tab has every scenario (open any one's report) and Claude's token use; the
    **Graph** tab outlines what ran last.

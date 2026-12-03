@@ -460,11 +460,10 @@ def review_trail(report: dict | None, expanded: bool = False):
     if not report:
         return
     rounds = report.get("critic_rounds") or []
-    writer = "Claude" if report.get("writer") == "llm" else "the rule-based template"
+    writer = "Claude" if report.get("writer") == "llm" else "template"
     sent_back = sum(not r["passed"] for r in rounds)
-    title = (f"How this report was checked: written by {writer}, "
-             + (f"sent back {sent_back} time{'s' if sent_back != 1 else ''} by the Critic" if sent_back
-                else "passed the Critic first time"))
+    title = (f"How it was checked · written by {writer} · "
+             + (f"Critic sent it back {sent_back}×" if sent_back else "passed the Critic first time"))
     with st.expander(title, expanded=expanded):
         if report.get("fallback_reason"):
             st.caption(f"Template used because: {report['fallback_reason']}")
