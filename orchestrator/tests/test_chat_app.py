@@ -84,3 +84,24 @@ def test_without_claude_the_chat_box_says_how_to_turn_it_on(tmp_path, monkeypatc
     at = _start(tmp_path, monkeypatch)
     assert at.chat_input[0].disabled
     assert "Use Claude" in at.chat_input[0].placeholder
+
+
+def test_case_file_panel_shows_the_session_at_a_glance(tmp_path, monkeypatch):
+    at = _start(tmp_path, monkeypatch)
+    _to_report(at)
+    at.session_state["panel"] = "Case file"
+    at.run()
+    assert not at.exception
+    assert [m.label for m in at.metric] == ["Scenarios", "Changes tried", "Counselor checks", "Claude calls"]
+    assert at.metric[0].value == "1"
+    assert any(b.label == "⛶ Open full case file" for b in at.button)
+    assert any(s.label == "Open a scenario's report" for s in at.selectbox)
+
+
+def test_panel_opens_on_the_desk_when_a_person_is_needed(tmp_path, monkeypatch):
+    at = _start(tmp_path, monkeypatch, risk_tier="elevated")
+    at.session_state["panel"] = "How it works"
+    at.run()
+    _to_report(at)                                                   # flagged: the desk takes over
+    assert at.session_state["panel"] == "Counselor desk"
+    assert any("needs a counselor's review" in w.value for w in at.warning)

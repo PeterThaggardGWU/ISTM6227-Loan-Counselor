@@ -244,6 +244,59 @@ def counselor_desk(view):
                         st.markdown(f"- {e['at'][11:16]} · {what}")
 
 
+# ── The right-hand panel: counselor desk, case file, how it works ──────────────
+
+PANELS = ["Counselor desk", "Case file", "How it works"]
+
+
+def side_panel(view):
+    """Half the page: the counselor's desk, the case file, or the diagram. It opens on the desk
+    whenever a person is needed; otherwise it stays on what the user picked."""
+    pause = view.pause if view else None
+    needs_person = bool(pause and pause["role"] == "counselor" and not view.ended)
+    turn = (view.session_id, (pause or {}).get("type"), (pause or {}).get("scenario_id")) if view else None
+    if st.session_state.get("panel_turn") != turn:
+        st.session_state.panel_turn = turn
+        if needs_person or st.session_state.get("panel") not in PANELS:
+            st.session_state.panel = "Counselor desk"
+    options = PANELS if view else ["Counselor desk", "How it works"]
+    if st.session_state.get("panel") not in options:
+        st.session_state.panel = "Counselor desk"
+    labels = {"Counselor desk": f"{COUNSELOR} Counselor desk" + (" ⏳" if needs_person else ""),
+              "Case file": "📁 Case file", "How it works": "🧭 How it works"}
+    panel = st.segmented_control("Panel", options, key="panel", format_func=labels.get,
+                                 label_visibility="collapsed", width="stretch")
+    if panel == "Case file":
+        case_panel(view)
+    elif panel == "How it works":
+        ui.graph_tab(view.case if view else None)
+    else:
+        counselor_desk(view)
+
+
+def case_panel(view):
+    case = view.case
+    if not case:
+        st.info("The case file starts once Intake has the whole profile.")
+        return
+    events = case["events"]
+    use = ui.totals(case)
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Scenarios", len(case["scenarios"]))
+    c2.metric("Changes tried", len(case.get("suggestions") or []) and
+              len(next((e["detail"]["tried"] for e in events if e["kind"] == "suggested_levers"), [])))
+    c3.metric("Counselor checks", sum(e["kind"] == "counselor_action" for e in events))
+    c4.metric("Claude calls", use["calls"])
+    if st.button("⛶ Open full case file", width="stretch"):
+        full_case_file(view)
+    ui.case_file(view, key="case_report_panel")
+
+
+@st.dialog("Case file: everything the Navigator did", width="large")
+def full_case_file(view):
+    ui.case_file(view, key="case_report_dialog")
+
+
 # ── Agent ticks: what ran for the latest step ──────────────────────────────────
 
 def chip(text: str, kind: str = "") -> str:
@@ -344,7 +397,7 @@ def main():
     if view:
         ui.stepper(ui.stage(view))
         agent_strip(view)
-    left, right = st.columns([3, 2], gap="large")
+    left, right = st.columns(2, gap="large")
     with left:
         st.markdown(f"##### {YOU} Borrower: the customer")
         if view:
@@ -353,12 +406,7 @@ def main():
         else:
             start_chat()
     with right:
-        counselor_desk(view)
-        if view:
-            with st.expander("Case file: everything the Navigator did"):
-                ui.case_file(view)
-        with st.expander("How it works: the agents and the loops"):
-            ui.graph_tab(view.case if view else None)
+        side_panel(view)
 
     turn = (view.session_id, (view.pause or {}).get("type"), len((view.case or {}).get("events", []))) if view else None
     if turn and st.session_state.get("chat_turn") not in (None, turn):

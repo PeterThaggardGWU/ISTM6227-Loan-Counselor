@@ -701,7 +701,7 @@ def scenario_rows(case: dict) -> list[dict]:
     return rows
 
 
-def case_file(view):
+def case_file(view, key: str = "case_report"):
     case = view.case
     if not case:
         st.caption("The case file starts once Intake has a complete profile.")
@@ -712,7 +712,7 @@ def case_file(view):
     with_reports = [s["id"] for s in case["scenarios"] if s.get("report")]
     if with_reports:
         sid = st.selectbox("Open a scenario's report", with_reports, len(with_reports) - 1,
-                           format_func=lambda i: f"{i}: {scenario(case, i)['label']}", key="case_report")
+                           format_func=lambda i: f"{i}: {scenario(case, i)['label']}", key=key)
         rep = scenario(case, sid)["report"]
         with st.container(border=True):
             report_header(rep)
