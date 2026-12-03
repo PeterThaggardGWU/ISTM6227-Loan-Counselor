@@ -25,6 +25,7 @@ def offline(monkeypatch):
     monkeypatch.setattr(config, "INSURANCE_RATE_CONDO_PCT", 0.15)
     monkeypatch.setattr(config, "MI_RATE_PCT", None)          # rate-card estimate
     monkeypatch.setattr(config, "NAVIGATOR_LLM", "off")
+    monkeypatch.setattr(config, "NARRATIVE_MAX_WORDS", 250)   # tests assume the default, not your .env
 
 
 class Session:

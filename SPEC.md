@@ -473,7 +473,7 @@ published), the no-change prompt, and the final report for `done` and `give_up`.
 - Added 2026-12-03: Start screen with a persona picker (or "Enter my own
   numbers"); Graph tab drawn offline from the compiled graph (Graphviz in the
   browser, so `graph.png` isn't needed); "Claude writes the explanation" switch
-  (enabled when `ANTHROPIC_API_KEY` is set); "Use stand-ins for services that
+  (enabled when `ANTHROPIC_API_KEY` is set; starts where `NAVIGATOR_LLM` says); "Use stand-ins for services that
   aren't running" switch (off: the report says "not assessed", demo step 6).
 - Missing: chat box for plain-language answers and what-ifs (needs M2), Explainer
   model choice. `tests/test_streamlit_app.py` covers the session and the new parts.
