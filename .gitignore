@@ -61,3 +61,6 @@ orchestrator/navigator_sessions.sqlite*
 # ── policy/ ──
 # Embedding model (about 65 MB): downloaded per machine by policy/fetch_model.py
 policy/models/
+
+# LangGraph Studio dev server state (langgraph dev)
+.langgraph_api/

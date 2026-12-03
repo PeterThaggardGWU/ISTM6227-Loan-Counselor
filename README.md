@@ -90,7 +90,7 @@ From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
 | Run a full session in the terminal: a baseline report, a what-if (20% down, car loan paid off), then stop | `python scripts/demo.py` (`--list` for the 10 personas, `--persona fha` to run one) |
 | Run sessions in the browser: the demo app (below) | `streamlit run app/streamlit_app.py`, then open <http://localhost:8501> |
 | Evaluate every persona and write a results table | `python scripts/evaluate.py` (`--live` for the running services) |
-| Open the graph in LangGraph Studio and step through it (needs a free LangSmith account) | `langgraph dev` |
+| Open the graph in LangGraph Studio and step through it (needs a free LangSmith account; guide: `orchestrator/docs/studio-demo.md`) | `langgraph dev` |
 | Draw the graph as a picture (`docs/graph.png`) | `python scripts/draw_graph.py` |
 
 #### Run the demo app
