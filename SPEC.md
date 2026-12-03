@@ -194,9 +194,9 @@ As of December 3, 2026 (branch `feat/policy-rag`). Paths are under
 | Stop on "no material change"; action plan; counselor sign-off | **Done** (M5) | `core/stopping.py`, `stop/`, `human/counselor.py` |
 | Streamlit demo UI | **Partial** (M6): borrower, counselor and case-file tabs; suggestions with "Try this"; persona picker, graph tab, Claude switch, "Use stand-ins" switch and plain-English input (2026-12-03) | `app/streamlit_app.py`, `sessions.py` |
 | Demo personas and runner | **Done** (M1, 2026-12-03): six personas in `PERSONAS`; `demo.py --persona/--rounds/--list`; `tests/test_personas.py` | `scripts/sample_profiles.py`, `scripts/demo.py` |
-| Monotonicity tests | **Missing**: `suggest/effect.py` records anything a lever made worse (`worse`), but no test asserts the direction | — |
-| Multi-round persona evaluation and metrics | **Missing** (M7) | — |
-| Prompt caching, token usage on the case file | **Missing** | `llm/client.py` |
+| Monotonicity tests | **Done** (2026-12-03): every persona, stand-ins and real models | `navigator/monotonicity.py`, `tests/test_monotonicity.py` |
+| Multi-round persona evaluation and metrics | **Done** (M7, 2026-12-03): 10 personas, results in `eval/results/` | `scripts/evaluate.py` |
+| Prompt caching, token usage on the case file | **Done** (2026-12-03) | `llm/client.py`, `llm/usage.py` |
 | Several target areas side by side | **Missing** (stretch) | — |
 | Lender Match over MCP | Not needed: HTTP works; MCP servers exist for Claude Desktop | — |
 
@@ -520,8 +520,13 @@ those offline).
 
 ### M7 (P1) — Persona evaluation harness
 
-**Status: not started.** There is no `orchestrator/eval/` yet. Each Critic pass
-is already recorded on the draft (`critic_rounds`), which the harness can read.
+**Status: done (2026-12-03), in a lighter shape.** `scripts/evaluate.py` runs the
+ten personas in `scripts/sample_profiles.py: PERSONAS` (no separate
+`eval/personas/` folder) and writes `eval/results/<date>-<mode>.md` and `.json`.
+Offline (stand-ins, fixed rates) takes about 2 s; `--live` uses the configured
+services and Claude when it's on. Latency compares the three specialist calls one
+after another vs in parallel. Not done: 40–60 personas, Claude-based refusal
+personas beyond the "am I approved?" probe.
 
 - `orchestrator/eval/personas/`: start with the M1 personas plus enough to make
   10; the proposal targets 40–60. Each persona: profile, scripted what-ifs,

@@ -142,6 +142,7 @@ cp .env.example .env               # then edit .env
 python -m pytest                   # 135 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
 python scripts/demo.py             # one session: PUD/condo question, baseline, a what-if, done, sign-off
 python scripts/demo.py --list      # the demo personas; run one with --persona fha (--rounds 0: baseline only)
+python scripts/evaluate.py         # every persona, offline: writes eval/results/<date>-offline.md (--live: real services)
 streamlit run app/streamlit_app.py # demo UI in the browser: borrower and counselor views (below)
 python scripts/draw_graph.py       # writes docs/graph.mmd and docs/graph.png
 langgraph dev                      # opens LangGraph Studio in the browser
