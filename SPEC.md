@@ -192,8 +192,8 @@ As of December 3, 2026 (branch `feat/policy-rag`). Paths are under
 | Failed branch → "not assessed" | **Partial**: exceptions and timeouts (`SPECIALIST_TIMEOUT_S`, 30 s) give "unavailable", and Policy reports a failed call as unavailable; Lender Match and Risk still catch HTTP errors and return **stand-in numbers** (B7) | `core/specialists.py`, `agents/` |
 | Escalation to a counselor before the borrower sees a report | **Done**: red sustainability, red approval with risk not assessed, both models unavailable, an LLM refusal, or a draft that fails the Critic after `MAX_REVISIONS` | `core/escalation.py`, `human/counselor.py` |
 | Stop on "no material change"; action plan; counselor sign-off | **Done** (M5) | `core/stopping.py`, `stop/`, `human/counselor.py` |
-| Streamlit demo UI | **Partial** (M6): borrower, counselor and case-file tabs; suggestions with "Try this"; no persona picker, chat box or graph tab | `app/streamlit_app.py`, `sessions.py` |
-| Demo personas and runner | **Missing** (M1): one sample borrower (Montgomery townhouse, plus its PUD variant); `demo.py` has no `--persona` | `scripts/sample_profiles.py`, `scripts/demo.py` |
+| Streamlit demo UI | **Partial** (M6): borrower, counselor and case-file tabs; suggestions with "Try this"; persona picker, graph tab, Claude switch and "Use stand-ins" switch (2026-12-03); no chat box yet | `app/streamlit_app.py`, `sessions.py` |
+| Demo personas and runner | **Done** (M1, 2026-12-03): six personas in `PERSONAS`; `demo.py --persona/--rounds/--list`; `tests/test_personas.py` | `scripts/sample_profiles.py`, `scripts/demo.py` |
 | Monotonicity tests | **Missing**: `suggest/effect.py` records anything a lever made worse (`worse`), but no test asserts the direction | — |
 | Multi-round persona evaluation and metrics | **Missing** (M7) | — |
 | Prompt caching, token usage on the case file | **Missing** | `llm/client.py` |
@@ -240,10 +240,12 @@ only if time allows. A suggested schedule is at the end of this section.
 
 ### M1 (P0) — Demo personas and a demo runner
 
-**Status: not started.** `scripts/sample_profiles.py` has the Montgomery
-townhouse (`TOWNHOUSE_MONTGOMERY`) and its PUD variant only; `demo.py` has no
-`--persona` or `--rounds`, but it already answers whichever pause the session
-reaches (Intake questions, report, counselor review, sign-off).
+**Status: done (2026-12-03).** `scripts/sample_profiles.py: PERSONAS` has six:
+`montgomery` (default), `strong`, `dc_condo`, `fha`, `high_dti`, `missing_info`, each
+with Intake answers, a scripted what-if and its expected stand-in signals.
+`demo.py --persona <name> --rounds <n>` (and `--list`) prints a one-line summary per
+scenario. `tests/test_personas.py` runs each end to end. Expectations with both real
+services up are not asserted yet (the Montgomery note says green / red).
 
 **Goal:** repeatable demo sessions, each showing a different behaviour.
 
@@ -468,9 +470,13 @@ published), the no-change prompt, and the final report for `done` and `give_up`.
   "Suggested changes" with **Try this**, a what-if form (branch from any
   scenario), done / stop. Counselor tab: escalated reports and the final
   sign-off. Case file tab: every scenario side by side and the event log.
-- Missing: persona picker (needs M1), chat box for plain-language answers and
-  what-ifs, graph tab, Explainer mode/model choice. Claude is forced off in the
-  UI. `tests/test_streamlit_app.py` is the smoke test.
+- Added 2026-12-03: Start screen with a persona picker (or "Enter my own
+  numbers"); Graph tab drawn offline from the compiled graph (Graphviz in the
+  browser, so `graph.png` isn't needed); "Claude writes the explanation" switch
+  (enabled when `ANTHROPIC_API_KEY` is set); "Use stand-ins for services that
+  aren't running" switch (off: the report says "not assessed", demo step 6).
+- Missing: chat box for plain-language answers and what-ifs (needs M2), Explainer
+  model choice. `tests/test_streamlit_app.py` covers the session and the new parts.
 
 **Goal:** the whole demo runs in a Streamlit app; the team decided against
 demoing in LangGraph Studio. Build the skeleton early (right after M1) and add
