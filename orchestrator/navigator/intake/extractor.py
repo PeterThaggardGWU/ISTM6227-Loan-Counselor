@@ -79,7 +79,7 @@ def _draft_to_nested(d: ProfileDraft) -> dict:
     for k in ("annual_income", "savings"):
         if getattr(d, k) is not None:
             out["finances"][k] = getattr(d, k)
-    if d.monthly_debts is not None:
+    if d.monthly_debts:     # an empty list means "not mentioned here": never wipe debts given earlier
         out["finances"]["monthly_debts"] = [x.model_dump(exclude_none=True) for x in d.monthly_debts]
     for k in ("target_state", "target_county_name", "property_type", "purchase_price", "down_payment", "loan_type"):
         if getattr(d, k) is not None:

@@ -24,6 +24,20 @@ def attach_results(state, case):
     return scen
 
 
+def fit_to_limit(narrative: list[str], limit: int | None = None) -> list[str]:
+    """Drop whole paragraphs from the end until the explanation fits the Critic's word limit
+    (rule 8). Every kept paragraph is Claude's own and still goes through the Critic; this only
+    stops a good draft being rejected for length (Haiku runs long). The first paragraph stays."""
+    limit = limit or config.NARRATIVE_MAX_WORDS
+    out = list(narrative)
+    count = lambda ps: len(" ".join(ps).split())  # noqa: E731  (the Critic's own count)
+    while count(out) > limit and sum(1 for p in out if p) > 1:
+        out.pop()
+        while out and not out[-1]:            # the blank separator before it
+            out.pop()
+    return out
+
+
 def explainer(state):
     case = load_case(state)
     scen = attach_results(state, case)
@@ -32,6 +46,9 @@ def explainer(state):
     facts = build_facts(scen, parent, approval, sustain)
     facts.update(suggestion_facts(scen, case.suggestions))
     citations = list(scen.policy.citations) if scen.policy else []
+    # Claude sees only real guideline passages: stand-in placeholders aren't anything to cite
+    # (a live run cited "guideline 2, a placeholder text" and the Critic rightly rejected it).
+    to_cite = citations if scen.policy and scen.policy.source == "service" else []
 
     previous = state.get("draft") or {}
     fixes = (state.get("critic") or {}).get("fixes", []) if previous else []
@@ -44,8 +61,8 @@ def explainer(state):
         flags.append(f"Explainer fell back to the template ({fallback})")
     else:
         try:
-            narrative = write_narrative(facts, {"approval": approval.rule, "sustainability": sustain.rule},
-                                        citations, fixes)
+            narrative = fit_to_limit(write_narrative(
+                facts, {"approval": approval.rule, "sustainability": sustain.rule}, to_cite, fixes))
         except LLMUnavailable as e:
             writer, narrative = "template", template_narrative(facts)
             if str(e) != "disabled":

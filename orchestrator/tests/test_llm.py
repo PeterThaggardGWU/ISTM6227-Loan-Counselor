@@ -165,3 +165,39 @@ def test_live_first_message_keeps_location_and_debts(monkeypatch):
     assert debts == {776, 250}
     car = next(d for d in got["finances"]["monthly_debts"] if round(d["monthly_payment"]) == 776)
     assert car.get("balance") == 18000
+
+
+# --- fixes from the 2026-12-03 live run ----------------------------------------------------------
+
+def test_an_answer_without_debts_keeps_the_debts_given_earlier(monkeypatch):
+    from navigator.intake import extractor
+    from navigator.intake.extractor import DebtDraft, ProfileDraft
+    from navigator.intake.node import merge
+    first = extractor._draft_to_nested(ProfileDraft(monthly_debts=[DebtDraft(name="car loan", monthly_payment=776)]))
+    answer = extractor._draft_to_nested(ProfileDraft(property_type="townhouse_pud", monthly_debts=[]))
+    assert merge(first, answer)["finances"]["monthly_debts"] == [{"name": "car loan", "monthly_payment": 776.0}]
+
+
+def test_claude_is_not_given_placeholder_guidelines_to_cite(session, monkeypatch):
+    seen = []
+
+    def writer(output, **kwargs):
+        seen.append(kwargs["user"])
+        return NarrativeDraft(paragraphs=["Short and clear."])
+
+    monkeypatch.setattr("navigator.explainer.writer.structured", writer)
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    rep = session().scenarios[0]["report"]                       # Policy is the stand-in here
+    assert '"guidelines": []' in seen[0] and rep["writer"] == "llm"
+    assert "Placeholder" in rep["markdown"]                       # the template still lists them, labelled
+
+
+def test_a_long_draft_is_trimmed_to_whole_paragraphs_not_rejected(session, monkeypatch):
+    from navigator.explainer.node import fit_to_limit
+    long = ["word " * 120, "", "more " * 120, "", "extra " * 60]
+    assert fit_to_limit(long, 250) == ["word " * 120, "", "more " * 120]
+    monkeypatch.setattr("navigator.explainer.writer.structured",
+                        lambda o, **k: NarrativeDraft(paragraphs=[p for p in long if p]))
+    monkeypatch.setattr("navigator.critic.reviewer.structured", lambda o, **k: Verdict())
+    rep = session().scenarios[0]["report"]
+    assert rep["writer"] == "llm" and rep["critic_rounds"][0]["passed"]
