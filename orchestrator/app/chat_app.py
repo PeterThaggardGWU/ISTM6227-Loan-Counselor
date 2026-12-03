@@ -48,6 +48,11 @@ CHAT_STYLE = """<style>
 .mrn-flag { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px;
             padding: 8px 12px; margin: 4px 0 8px; font-size: 0.95rem; }
 div[data-testid="stMetricValue"] { font-size: 1.5rem; }
+/* Two panes that scroll on their own; the page itself stays put. */
+.st-key-chat_pane, .st-key-side_pane { height: calc(100vh - 255px) !important; min-height: 380px; }
+.st-key-chat_pane_start, .st-key-side_pane_start { height: calc(100vh - 190px) !important; min-height: 380px; }
+.mrn-head { font-size: 1.35rem; font-weight: 700; margin: -2.2rem 0 0.2rem; }
+.mrn-pane-title { font-weight: 600; color: #374151; margin-bottom: 2px; }
 div[data-testid="stMetricLabel"] p { font-size: 0.85rem; }
 </style>"""
 
@@ -310,7 +315,7 @@ def _what_if(view, case, pause):
 def counselor_desk(view):
     pause = view.pause if view else None
     waiting = bool(pause and pause["role"] == "counselor" and not view.ended)
-    with st.container(border=True):
+    with st.container():                     # the pane around it has the border
         st.markdown(f'<div class="mrn-desk-head">{COUNSELOR} Counselor desk</div>', unsafe_allow_html=True)
         if not view:
             st.caption("Sessions that need a person appear here.")
@@ -372,7 +377,7 @@ def review(view, pause):
 PANELS = ["Counselor desk", "Case file", "How it works"]
 
 
-def side_panel(view):
+def side_panel(view, pane_key: str = "side_pane"):
     """Half the page: the counselor's desk, the case file, or the diagram. It opens on the desk
     whenever a person is needed; otherwise it stays on what the user picked."""
     pause = view.pause if view else None
@@ -389,12 +394,13 @@ def side_panel(view):
               "Case file": "📁 Case file", "How it works": "🧭 How it works"}
     panel = st.segmented_control("Panel", options, key="panel", format_func=labels.get,
                                  label_visibility="collapsed", width="stretch")
-    if panel == "Case file":
-        case_panel(view)
-    elif panel == "How it works":
-        ui.graph_tab(view.case if view else None)
-    else:
-        counselor_desk(view)
+    with st.container(height=560, border=True, key=pane_key):
+        if panel == "Case file":
+            case_panel(view)
+        elif panel == "How it works":
+            ui.graph_tab(view.case if view else None)
+        else:
+            counselor_desk(view)
 
 
 def case_panel(view):
@@ -466,7 +472,7 @@ def agent_strip(view):
 
 # ── Start: pick a demo borrower or describe yourself ───────────────────────────
 
-def start_chat():
+def start_chat(input_box: bool = True):
     with bubble(NAV, "Navigator"):
         st.markdown("Hi! I'll check **can you get approved** and **can you afford the payments**, then we'll "
                     "try changes together. No credit check.")
@@ -483,6 +489,11 @@ def start_chat():
             st.caption(f"Demo borrower (fictional): {persona['shows']}")
             if st.button("Start with this borrower", type="primary"):
                 ui.act(ui.navigator().start, copy.deepcopy(persona["profile"]))
+    if input_box:
+        start_input()
+
+
+def start_input():
     if config.llm_enabled():
         text = st.chat_input("Or tell me about your situation in your own words…")
         if text:
@@ -493,11 +504,12 @@ def start_chat():
                       disabled=True)
 
 
-def scroll_to_latest():
+def scroll_to_latest(selector: str = ".mrn-latest"):
+    """Scroll the chat pane (not the page) to the newest report or the end of the conversation.
+    The new content may render a moment after this script, so it retries for about 1.5 s."""
     import streamlit.components.v1 as components
-    # the new report may render a moment after this script, so try for a second and a half
     components.html("<script>let n = 0; const go = () => {"
-                    "const all = window.parent.document.querySelectorAll('.mrn-latest');"
+                    f"const all = window.parent.document.querySelectorAll('{selector}');"
                     "const el = all[all.length - 1];"
                     "if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});"
                     "else if (n++ < 15) setTimeout(go, 100); }; setTimeout(go, 150);</script>", height=0)
@@ -509,7 +521,7 @@ def main():
     st.set_page_config(page_title="Mortgage Readiness Navigator", layout="wide",
                        initial_sidebar_state="collapsed")
     st.html(ui.STYLE + CHAT_STYLE)
-    st.title("Mortgage Readiness Navigator")
+    st.markdown('<div class="mrn-head">🧭 Mortgage Readiness Navigator</div>', unsafe_allow_html=True)
     ui.sidebar()
     if st.session_state.get("flash"):
         st.error(st.session_state.pop("flash"))
@@ -520,20 +532,27 @@ def main():
     if view:
         ui.stepper(ui.stage(view))
         agent_strip(view)
-    left, right = st.columns(2, gap="large")
+    left, right = st.columns(2, gap="medium")
+    suffix = "" if view else "_start"
     with left:
-        st.markdown(f"##### {YOU} Borrower: the customer")
+        st.markdown(f'<div class="mrn-pane-title">{YOU} Borrower: the customer</div>', unsafe_allow_html=True)
+        with st.container(height=560, border=True, key=f"chat_pane{suffix}"):
+            if view:
+                borrower_thread(view)
+                st.markdown('<div class="mrn-end"></div>', unsafe_allow_html=True)
+            else:
+                start_chat(input_box=False)
         if view:
-            borrower_thread(view)
             chat_box(view)
         else:
-            start_chat()
+            start_input()
     with right:
-        side_panel(view)
+        side_panel(view, pane_key=f"side_pane{suffix}")
 
     turn = (view.session_id, (view.pause or {}).get("type"), len((view.case or {}).get("events", []))) if view else None
-    if turn and st.session_state.get("chat_turn") not in (None, turn):
-        scroll_to_latest()
+    if turn and st.session_state.get("chat_turn") != turn:
+        # a report: show its top; anything else (a question, a wait, the plan): show the end
+        scroll_to_latest(".mrn-latest" if (view.pause or {}).get("type") == "report" else ".mrn-end")
     st.session_state.chat_turn = turn
 
 
