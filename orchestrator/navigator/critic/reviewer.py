@@ -40,7 +40,13 @@ The rest of the report (headings, traffic-light lines, numbers, lender table, gu
 disclaimer) is fixed by code and reviewed separately: quote and flag only words that appear
 in draft_to_review. Terms the fixed part of the report already explains (such as
 debt-to-income or loan-to-value) don't need explaining again.
-Return an empty list when the draft is fine. Don't invent issues."""
+Not problems: stating the approval signal colour and the estimated approval odds shown in the
+report, framed as an estimate; and calling a suggestion "ranked first" (the ranking puts
+changes the borrower can afford now ahead of ones needing more cash, so another change may
+move a single number more).
+List only what the writer must change: if a sentence is acceptable, leave it out (never
+list an item whose fix is "no change needed"). Return an empty list when the draft is fine.
+Don't invent issues."""
 
 
 def llm_review(report: Report) -> list[str]:

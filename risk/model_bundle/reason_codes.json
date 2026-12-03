@@ -7,7 +7,7 @@
    "tag": "borrower",
    "actionable": true,
    "text": "Credit score",
-   "hint": "A higher credit score lowers this risk."
+   "hint": "In past loans, higher credit scores went with fewer missed payments."
   },
   "debt_to_income": {
    "features": [
@@ -16,7 +16,7 @@
    "tag": "borrower",
    "actionable": true,
    "text": "Monthly debts compared with income (debt-to-income ratio)",
-   "hint": "Paying down other debts, or a smaller monthly payment, lowers this risk."
+   "hint": "Paying down other debts, or a smaller monthly payment, lowers your debt-to-income ratio; in past loans, lower ratios went with fewer missed payments."
   },
   "down_payment": {
    "features": [
@@ -26,7 +26,7 @@
    "tag": "borrower",
    "actionable": true,
    "text": "Size of the down payment (loan-to-value)",
-   "hint": "A bigger down payment, or no second loan, lowers this risk."
+   "hint": "A bigger down payment, or no second loan, lowers your loan-to-value; in past loans, lower loan-to-values went with fewer missed payments."
   },
   "loan_amount": {
    "features": [
