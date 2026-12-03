@@ -100,10 +100,12 @@ or `{"action": "done"}`.
 ### 3. Optional: turn on Claude
 
 This spends API credit, billed to the Claude Console organization that issued the key.
+You don't need a key for anything else: the tests, `demo.py` and the Streamlit app all
+run without one. Only the Orchestrator uses the key; Lender Match, Risk and Policy run
+their models locally.
 
 1. Create an API key in your Claude Console (platform.claude.com → Settings →
    API keys) and put it in `orchestrator/.env` as `ANTHROPIC_API_KEY=...`.
-   `.env` is never committed; don't paste keys anywhere else.
 2. With a key in `.env`, the LLM is on automatically (`NAVIGATOR_LLM=auto`): Claude
    reads free-text answers in Intake, writes the report's explanation, reviews it as
    the Critic, and drafts the action plan. Every step falls back to rules if a call
@@ -117,6 +119,19 @@ This spends API credit, billed to the Claude Console organization that issued th
 `.env.example` sets `EXPLAINER_MODEL=claude-haiku-5-5` to keep development cheap;
 clear it to use `LLM_MODEL` (`claude-opus-5-5`) for evaluation runs. In PowerShell,
 set variables first: `$env:RUN_LIVE_LLM="1"; python -m pytest -k live -s`.
+
+**Keys: one per person, never in Git**
+
+- Each team member has their own `orchestrator/.env` with their own key. Create it
+  with `cp .env.example .env`, so the other settings (`ASSUMED_RATE_PCT`, the service
+  URLs) match everyone else's, then add the key.
+- `.gitignore` keeps `orchestrator/.env` out of Git. Never force it in with
+  `git add -f`, and don't paste a key into chat, email or a screenshot. If a key
+  leaks, revoke it in the Console and create a new one.
+- A key is billed to the Console organization that issued it. For one bill, one
+  person creates a team organization in the Console and invites the others; each
+  member still creates their own key there, so any one key can be revoked without
+  affecting the rest.
 
 ### 4. Optional: use the real Lender Match, Risk and Policy services
 

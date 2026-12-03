@@ -4,7 +4,7 @@ What is built, what is left, and who owns it. Update this file in the same
 commit as the work it describes. Item IDs (B1, D9, E-W1, …) refer to the
 redesign document `design.md` (sections 9, 12 and 13).
 
-_Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `feat/orchestrator-agents` with Peter's `demo-candidate-zero` merged in_
+_Last updated: 2026-12-03 · branch `feat/policy-rag` (on top of `feat/streamlit-ui`, which builds on `integrate/demo-candidate-zero`: Alekya's `feat/orchestrator-agents` with Peter's `demo-candidate-zero` merged in)_
 
 ## Ownership
 
@@ -47,7 +47,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 | `stop/` | Action plan from the strongest scenario, end reason | — |
 | `llm/` | One Anthropic SDK wrapper; any failure falls back to the rule-based path | E-O4, E-O5 |
 
-**Tests:** orchestrator 135 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`, 2026-12-03, after merging `feat/policy-rag`); shared 11; lender_match 19 + 1 expected failure; risk 61 (2026-12-02). `policy/tests` need the Policy venv and were not run here. Orchestrator and shared run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key).
+**Tests** (2026-12-03): orchestrator 135 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`) after merging `feat/policy-rag` with the personas and UI work (macOS); shared 11; lender_match 19 + 1 expected failure; risk 61; policy 28 + 1 opt-in test of the built index (`RUN_POLICY_INDEX=1`, passes; run by Peter on Linux). Orchestrator and shared run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key).
 
 **Testing each agent on its own** (each in its own venv, from its folder, `python -m pytest`):
 
@@ -57,8 +57,9 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 | Risk | `risk/tests/` (real model, in-process) | All 56 golden cases through the API, market inputs, credit-score direction, reason wording |
 | Orchestrator side of both | `orchestrator/tests/test_agent_adapters.py` (no services, HTTP faked) | The request built from the borrower's numbers, a contract check against `lender_match/schemas.py`, reading the reply, stand-in fallback when a service is down |
 | Intake, Explainer, Critic, Stop, fan-out | `orchestrator/tests/test_intake.py`, `test_explainer.py`, `test_critic.py`, `test_stop.py`, `test_suggest.py` | Each node's rules, mostly without running the graph |
-| Policy | — | Not built yet; the stand-in is covered in `test_specialists.py` |
-**Docs:** `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
+| Policy | `policy/tests/` (tiny fixture index, no server; `RUN_POLICY_INDEX=1` adds the real index); `orchestrator/tests/test_policy_agent.py` (HTTP faked) | Text cleanup and splitting into passages, BM25 and hybrid search (and BM25-only without the model), portable index files, the nine rules and their anchored excerpts, FHA, the `/health`, `/cite` and `/search` endpoints; on the orchestrator side the request, reading the reply, stand-in vs. unavailable, and the Critic skipping the guides' own text |
+
+**Docs:** `SPEC.md` (finish-and-demo plan, milestones M1–M9), `policy/README.md` (how retrieval works, eval scores), `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
 
 ## Not verified yet
 

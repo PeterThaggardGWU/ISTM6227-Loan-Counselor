@@ -149,8 +149,8 @@ langgraph dev                      # opens LangGraph Studio in the browser
 
 For `demo.py` and Studio to use the real services, start each in its own
 terminal first (`cd lender_match && python main.py`, port 8000;
-`cd risk && python main.py`, port 8001) and set `LENDER_MATCH_URL` and
-`RISK_URL` in `.env`. Studio needs a free LangSmith account;
+`cd risk && python main.py`, port 8001; `cd policy && python main.py`, port 8002)
+and set `LENDER_MATCH_URL`, `RISK_URL` and `POLICY_URL` in `.env`. Studio needs a free LangSmith account;
 `LANGSMITH_TRACING=false` keeps run data on your machine.
 
 ## Demo UI (Streamlit)
