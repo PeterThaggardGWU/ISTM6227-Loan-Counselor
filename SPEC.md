@@ -130,7 +130,7 @@ What-if is a mode of the Orchestrator, not an eighth agent.
 | FHA | In for Lender Match; out for Risk (`assessed: false`, "risk not assessed") |
 | Delinquency definition | 90+ days delinquent or foreclosure-track exit within the first 24 monthly payments |
 | Agent framework | LangGraph for the agent loop |
-| Demo UI | A **Streamlit** app (`orchestrator/app/streamlit_app.py`). LangGraph Studio is a developer tool only and is not used in the demo |
+| Demo UI | A **Streamlit** app (`orchestrator/app/chat_app.py`, or the tabbed `streamlit_app.py`) for the borrower and counselor; **LangGraph Studio** for showing the agent graph running (in place of Dify, used for the course assignments): `orchestrator/docs/studio-demo.md` |
 
 ---
 
