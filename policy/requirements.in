@@ -1,0 +1,16 @@
+# Policy service — direct dependencies. Python 3.12. Install from this folder:
+#
+#   pip install -r requirements.in
+#   python fetch_model.py          # once per machine: the embedding model, into models/
+#
+# Once the service works, pin the exact set:  pip freeze > requirements.txt
+#
+# No PyTorch: embeddings run on CPU through ONNX Runtime (fastembed).
+numpy
+pypdfium2==5.15.2    # build_index.py only: PDF text and bookmarks (Apache-2.0/BSD); pinned so rebuilds match
+fastembed==0.9.1     # local embedding model (ONNX); pinned: the query model must match the index's
+fastapi
+uvicorn[standard]
+pydantic>=2.7
+httpx                # FastAPI's TestClient
+pytest

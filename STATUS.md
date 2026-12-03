@@ -89,7 +89,9 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 - [ ] Lender Match returns `source="unavailable"` on failure, not stand-in numbers (B7)
 - [ ] Keep filling `historical_applications`: the Explainer drops lenders with fewer than 200
 - [x] ~~The Policy stand-in should treat `townhouse_condo` as a condo~~ fixed in the merge
-- [ ] Real Policy index: Selling Guide B2/B3/B4-2/B7, Reg B, Reg C; Chroma plus BM25; 30-pair gold set
+- [x] Real Policy index (2026-12-02, branch `feat/policy-rag`): `policy/` service on port 8002 over the Selling **and** Servicing Guides (728 topics from the PDF bookmarks, 3,907 passages). Hybrid retrieval: BM25 plus local `bge-small-en-v1.5` embeddings on ONNX Runtime (no PyTorch, no API key), fused by weighted rank. Nine code rules turn the case (LTV, CLTV, DTI, property type, first-time buyer, cash after the down payment) into up to 5 verbatim, anchored excerpts with topic IDs and a plain-language "why this applies". Index committed (3.8 MB, no absolute paths); the model is fetched once per machine (`fetch_model.py`); without it the service runs BM25-only. Gold set of 30 questions plus a 15-question holdout (`policy/evaluate.py`; numbers in `policy/README.md`). No Chroma: a flat numpy search over 3,907 vectors needs no database and copies as plain files. Reg B and Reg C still to add.
+  - Changes outside `policy/` (Alekya, please review): `core/routing.py` now reruns Policy when DTI inputs (income, debts, HOA, tax, insurance, loan term) or savings change, since rules read DTI and cash after the down payment; `critic/rules.py` runs the language and number checks on the report minus the Policy agent's excerpts, sections and reasons (the guides' own text says "guarantee", "qualify", "sex", "marital"); the template prints each citation's "why" and the Policy note (FHA); `Citation.why` and `PolicyResult.note` are new optional schema fields.
+  - `POLICY_URL` set but the service down → `source="unavailable"` and "Guideline references are unavailable" (M5 behaviour), not placeholders. Empty URL → the labelled stand-in, as before.
 - [x] Risk model and its service in `risk/` (in `demo-candidate-zero`). Go/no-go on Dec 4 still stands.
 - [ ] B12, B13, B14 cleanups
 
@@ -100,7 +102,7 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 ## Known caveats when testing
 
 - `ASSUMED_RATE_PCT` must be set (e.g. 7.34), otherwise DTI is empty and the DTI checks are skipped.
-- Policy is a stand-in. Lender Match and Risk are too unless their services are running; the report says so.
+- Lender Match, Risk and Policy are stand-ins unless their services are running; the report says so. Policy without `fetch_model.py` runs BM25-only (`/health` shows `"mode": "bm25"`).
 - With a key in `.env`, `NAVIGATOR_LLM=auto` turns the LLM on for every LLM step; set `NAVIGATOR_LLM=off` to avoid spending credit.
 - DTI is now back-end with the full payment, so it is higher than before; more profiles hit the "DTI above 50%" confirm question.
 - Only DC-metro counties are accepted; `SERVICE_AREA=any` turns that off.

@@ -23,10 +23,10 @@ Alekya Kowta
 | Folder | What it is | Status |
 |---|---|---|
 | [`lender_match/`](lender_match/README.md) | HMDA-trained lender-recommendation service and its MCP server, formerly **Loan Arranger** | Working |
-| [`orchestrator/`](orchestrator/README.md) | The Orchestrator loop (LangGraph) and its agents: Intake, Explainer, Critic, the borrower and counselor steps, and the action plan; it calls Lender Match, Risk and Policy | Loop, escalation and stopping rules done; LLM agents with rule-based fallbacks; calls the real Lender Match and Risk services; Policy is a stand-in |
+| [`orchestrator/`](orchestrator/README.md) | The Orchestrator loop (LangGraph) and its agents: Intake, Explainer, Critic, the borrower and counselor steps, and the action plan; it calls Lender Match, Risk and Policy | Loop, escalation and stopping rules done; LLM agents with rule-based fallbacks; calls the real Lender Match, Risk and Policy services |
 | [`shared/`](shared/README.md) | The borrower-profile and case-file schema, plus the full housing-payment and DTI math, that every component uses | Draft v0.2 |
 | [`risk/`](risk/README.md) | Early-delinquency risk for a new conventional loan (model trained in the MRI project), as a service and MCP server | Working |
-| [`policy/`](policy/README.md) | Guideline sources for retrieval (RAG): the Selling Guide, Servicing Guide, Regulation B and HMDA rules | Sources only |
+| [`policy/`](policy/README.md) | Cited guideline passages (hybrid BM25 + embedding retrieval) over the Fannie Mae Selling and Servicing Guides, as a service | Working; Regulation B and HMDA not indexed yet |
 | `docs/` | Proposal and design documents | — |
 
 What is built and what is left: [`STATUS.md`](STATUS.md).
@@ -37,10 +37,12 @@ Each component that runs as its own program has its own virtual
 environment and its own `requirements.txt` inside its folder:
 
 - Python: 3.11 for `lender_match/` (its tested environment), 3.12 for the
-  Orchestrator and Risk.
+  Orchestrator, Risk and Policy.
 - `lender_match/.venv` holds PyTorch, LightGBM 4.6.0 and scikit-learn 1.8.0.
   The pickled models load reliably only with these exact versions.
 - `risk/.venv` pins LightGBM 4.7.0, the version the MRI model was saved with.
+- `policy/.venv` holds the PDF reader and a small embedding model that runs on
+  ONNX Runtime (no PyTorch).
 - `orchestrator/.venv` holds the agent framework and the LLM SDK, which
   every agent shares because they all run in the Orchestrator's process.
 
@@ -116,7 +118,7 @@ This spends API credit, billed to the Claude Console organization that issued th
 clear it to use `LLM_MODEL` (`claude-opus-5-5`) for evaluation runs. In PowerShell,
 set variables first: `$env:RUN_LIVE_LLM="1"; python -m pytest -k live -s`.
 
-### 4. Optional: use the real Lender Match and Risk services
+### 4. Optional: use the real Lender Match, Risk and Policy services
 
 Each runs in its own terminal window, with its own virtual environment.
 
@@ -138,10 +140,23 @@ py -3.12 -m venv .venv
 .venv/Scripts/python main.py
 ```
 
-Leave both windows running. `orchestrator/.env` already points to them
-(`LENDER_MATCH_URL=http://localhost:8000`, `RISK_URL=http://localhost:8001`), so
-the next `python scripts/demo.py` uses the real models. Check each service at
-<http://localhost:8000/health> and <http://localhost:8001/health>.
+**Policy** (Python 3.12, port 8002). The guideline index is in the repo; the
+embedding model is downloaded once per machine (about 65 MB) by `fetch_model.py`:
+
+```bash
+cd ISTM6227-Loan-Counselor/policy
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.in
+.venv/Scripts/python fetch_model.py      # once per machine, needs internet
+.venv/Scripts/python main.py
+```
+
+Leave the windows running. `orchestrator/.env` already points to them
+(`LENDER_MATCH_URL=http://localhost:8000`, `RISK_URL=http://localhost:8001`,
+`POLICY_URL=http://localhost:8002`), so the next `python scripts/demo.py` uses the
+real models and real guideline citations. Check each service at
+<http://localhost:8000/health>, <http://localhost:8001/health> and
+<http://localhost:8002/health>.
 
 ### Troubleshooting
 
@@ -150,12 +165,13 @@ the next `python scripts/demo.py` uses the real models. Check each service at
 | `python --version` shows the wrong version | Create the venv with `py -3.12` (or `py -3.11` for Lender Match), not plain `python` |
 | In Git Bash, the Lender Match venv's Python is only found inside `lender_match/` | A Python 3.11 bug in the Git Bash activate script. Call `.venv/Scripts/python` directly, as above, or see the fix in `lender_match/README.md` |
 | Windows: "DLL load failed … An Application Control policy has blocked this file" | Windows security (e.g. Smart App Control) is blocking a newly downloaded package file. Check Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational to see what blocked it |
-| The report says "stand-in" for Lender Match or Risk | That service isn't running or its URL isn't set in `.env`; see step 4 |
+| The report says "stand-in" for Lender Match or Risk, or cites "(stand-in)" guidelines | That service isn't running or its URL isn't set in `.env`; see step 4 |
+| Policy `/health` says `"mode": "bm25"` | The embedding model isn't in `policy/models/`: run `python fetch_model.py` in `policy/` once. Search still works, keyword-only |
 | `generated_by=template` with a `fallback_reason` | The Claude call failed; the reason says why (missing key, model name, API error) |
 
 Each component's own README has more detail:
 [`orchestrator/`](orchestrator/README.md), [`lender_match/`](lender_match/README.md),
-[`risk/`](risk/README.md), [`shared/`](shared/README.md).
+[`risk/`](risk/README.md), [`policy/`](policy/README.md), [`shared/`](shared/README.md).
 
 ## Large files
 

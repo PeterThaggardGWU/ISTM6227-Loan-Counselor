@@ -1,0 +1,30 @@
+{"q": "mortgage insurance coverage requirements for loans with LTV above 80%", "expect": ["B7-1-02", "B7-1-01"], "style": "rule"}
+{"q": "termination of conventional mortgage insurance", "expect": ["B-8.1-04"], "style": "rule"}
+{"q": "condo project eligibility review", "expect": ["B4-2.1-01", "B4-2.2-01", "B4-2.2-04"], "style": "rule"}
+{"q": "PUD project eligibility requirements", "expect": ["B4-2.3-01"], "style": "rule"}
+{"q": "maximum debt-to-income ratio", "expect": ["B3-6-02"], "style": "rule"}
+{"q": "homeownership education and housing counseling for first-time homebuyers", "expect": ["B2-2-06"], "style": "rule"}
+{"q": "minimum reserve requirements", "expect": ["B3-4.1-01"], "style": "rule"}
+{"q": "subordinate financing and combined loan-to-value", "expect": ["B2-1.2-04", "B2-1.2-02"], "style": "rule"}
+{"q": "HomeReady borrower eligibility and income limits", "expect": ["B5-6-01"], "style": "rule"}
+{"q": "minimum credit score requirements", "expect": ["B3-5.1-01"], "style": "rule"}
+{"q": "personal gifts as a source of funds for the down payment", "expect": ["B3-4.3-04"], "style": "rule"}
+{"q": "interested party contributions seller paid closing costs", "expect": ["B3-4.1-02"], "style": "rule"}
+{"q": "forbearance plan", "expect": ["D2-3.2-01"], "style": "rule"}
+{"q": "escrow accounts for taxes and insurance", "expect": ["B2-1.5-04", "B-1-01"], "style": "rule"}
+{"q": "property insurance requirements for individual units in a condo project", "expect": ["B7-3-04", "B-2-04"], "style": "rule"}
+{"q": "can I get rid of PMI later", "expect": ["B-8.1-04"], "style": "borrower"}
+{"q": "when does my mortgage insurance go away", "expect": ["B-8.1-04"], "style": "borrower"}
+{"q": "do I have to pay for mortgage insurance if I put less than 20% down", "expect": ["B7-1-02", "B7-1-01"], "style": "borrower"}
+{"q": "how much debt can I have compared to my income", "expect": ["B3-6-02"], "style": "borrower"}
+{"q": "do I need to take a homebuyer class", "expect": ["B2-2-06"], "style": "borrower"}
+{"q": "how much money should I still have in the bank after closing", "expect": ["B3-4.1-01"], "style": "borrower"}
+{"q": "can my parents give me money for the down payment", "expect": ["B3-4.3-04"], "style": "borrower"}
+{"q": "what happens if I lose my job and can't make my payments", "expect": ["D2-3.2-01", "D2-1-01", "D2-3.1-01", "A4-2.1-01"], "style": "borrower"}
+{"q": "can I use a second loan from a city program to help with the down payment", "expect": ["B5-5.1-01", "B2-1.2-04"], "style": "borrower"}
+{"q": "what credit score do I need", "expect": ["B3-5.1-01"], "style": "borrower"}
+{"q": "does the condo building need to be approved", "expect": ["B4-2.1-01", "B4-2.2-01", "B4-2.2-04", "B4-2.1-03"], "style": "borrower"}
+{"q": "can the seller pay some of my closing costs", "expect": ["B3-4.1-02"], "style": "borrower"}
+{"q": "are student loan payments counted in my debts", "expect": ["B3-6-05"], "style": "borrower"}
+{"q": "can I pay off my car loan before closing so it doesn't count", "expect": ["B3-6-07", "B3-6-05"], "style": "borrower"}
+{"q": "is there a low down payment program for buyers with modest income", "expect": ["B5-6-01"], "style": "borrower"}

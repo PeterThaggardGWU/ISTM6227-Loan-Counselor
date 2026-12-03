@@ -93,11 +93,13 @@ class Navigator:
 # ── Settings a UI can change at runtime (they're read from navigator.config on each call) ──
 
 def apply_settings(*, lender_match_url: str | None = None, risk_url: str | None = None,
-                   rate_pct: float | None = None, llm: str | None = None) -> None:
+                   policy_url: str | None = None, rate_pct: float | None = None, llm: str | None = None) -> None:
     if lender_match_url is not None:
         config.LENDER_MATCH_URL = lender_match_url.strip().rstrip("/")
     if risk_url is not None:
         config.RISK_URL = risk_url.strip().rstrip("/")
+    if policy_url is not None:
+        config.POLICY_URL = policy_url.strip().rstrip("/")
     if rate_pct is not None:
         config.ASSUMED_RATE_PCT = rate_pct
     if llm is not None:

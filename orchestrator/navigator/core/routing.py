@@ -3,6 +3,12 @@
 Keys are dotted profile paths (see mrn_shared.schema). A change to a field not
 listed here reruns every agent, which is always safe. The Explainer and Critic
 run every round regardless.
+
+Policy reads LTV, CLTV, DTI, property type, loan type, first-time-buyer status and the
+cash left after the down payment (policy/policyrag/situations.py), so any change to
+those reruns it. It is a local index lookup, so the rerun is cheap. Credit score is
+left out on purpose: it moves DTI only through the mortgage-insurance rate (a few
+dollars a month), and no Policy rule reads the score itself.
 """
 from __future__ import annotations
 
@@ -19,15 +25,15 @@ AFFECTS: dict[str, frozenset[str]] = {
     "purchase.target_county_name": ALL,
     "purchase.property_type":      ALL,      # risk; condo rules (policy); condo insurance (DTI)
     "purchase.loan_type":          ALL,
-    "purchase.loan_term_months":   frozenset({"lender_match", "risk"}),
-    "purchase.hoa_monthly":        frozenset({"lender_match", "risk"}),   # DTI
+    "purchase.loan_term_months":   ALL,                              # payment -> DTI
+    "purchase.hoa_monthly":        ALL,                              # DTI (Policy: maximum DTI rule)
     "purchase.second_loan_amount": ALL,                                # CLTV
-    "purchase.annual_property_tax": frozenset({"lender_match", "risk"}),  # DTI
-    "purchase.annual_insurance":   frozenset({"lender_match", "risk"}),   # DTI
-    "finances.annual_income":      frozenset({"lender_match", "risk"}),
-    "finances.monthly_debts":      frozenset({"lender_match", "risk"}),
-    "finances.remove_debt":        frozenset({"lender_match", "risk"}),
-    "finances.savings":            frozenset(),                      # Explainer only (reserves)
+    "purchase.annual_property_tax": ALL,                              # DTI (Policy: maximum DTI rule)
+    "purchase.annual_insurance":   ALL,                              # DTI (Policy: maximum DTI rule)
+    "finances.annual_income":      ALL,
+    "finances.monthly_debts":      ALL,
+    "finances.remove_debt":        ALL,
+    "finances.savings":            frozenset({"policy"}),            # reserves guideline; no model reads it
     "borrower.credit_score":       frozenset({"lender_match", "risk"}),  # risk; MI rate -> DTI (HMDA has no scores)
     "borrower.num_borrowers":      frozenset({"risk"}),
     "borrower.first_time_buyer":   frozenset({"risk", "policy"}),

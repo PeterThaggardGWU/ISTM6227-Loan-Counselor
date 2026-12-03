@@ -21,6 +21,9 @@ LENDER_MATCH_URL = os.environ.get("LENDER_MATCH_URL", "").strip().rstrip("/")
 # Risk service (risk/main.py). Empty = use the stand-in agent.
 RISK_URL = os.environ.get("RISK_URL", "").strip().rstrip("/")
 
+# Policy service (policy/main.py): cited Selling/Servicing Guide passages. Empty = use the stand-in.
+POLICY_URL = os.environ.get("POLICY_URL", "").strip().rstrip("/")
+
 # Assumptions for the full monthly housing payment, which feeds the back-end DTI that
 # both Lender Match and Risk use. PLACEHOLDERS for the team to set.
 #   interest rate: no default (it goes stale); set it in .env, e.g. the latest PMMS
