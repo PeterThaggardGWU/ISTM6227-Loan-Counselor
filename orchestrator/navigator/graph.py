@@ -23,6 +23,7 @@ from .agents.risk import risk
 from .core.case import load_case
 from .core.routing import AGENTS
 from .core.specialists import guarded
+from .llm.usage import metered
 from .core.stopping import max_rounds_reached
 from .critic.node import critic
 from .explainer.node import explainer
@@ -84,11 +85,15 @@ def route_after_signoff(state) -> str:
     return END if state.get("counselor_done") else "counselor_signoff"
 
 
+# Nodes that may call Claude; their token usage goes on the case file (llm/usage.py).
+LLM_NODES = {"explainer", "critic", "apply_what_if", "action_plan"}
+
+
 def build_graph(checkpointer=None, specialists: dict | None = None):
     """specialists: override Peter's agents (tests use this to simulate failures)."""
     fns = {**SPECIALISTS, **(specialists or {})}
     g = StateGraph(NavState)
-    g.add_node("intake", intake)
+    g.add_node("intake", metered("intake", intake))
     nodes = {name: guarded(name, fns[name]) for name in AGENTS}
     for name in AGENTS:
         g.add_node(name, nodes[name])
@@ -99,7 +104,7 @@ def build_graph(checkpointer=None, specialists: dict | None = None):
                      ("counselor_review", counselor_review), ("await_borrower", await_borrower),
                      ("apply_what_if", apply_what_if), ("action_plan", action_plan),
                      ("counselor_signoff", counselor_signoff)]:
-        g.add_node(name, fn)
+        g.add_node(name, metered(name, fn) if name in LLM_NODES else fn)
 
     targets = [*AGENTS, "explainer"]
     g.add_edge(START, "intake")

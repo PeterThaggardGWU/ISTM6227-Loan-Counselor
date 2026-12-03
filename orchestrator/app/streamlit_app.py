@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from navigator import config  # noqa: E402
 from navigator.graph import build_graph  # noqa: E402
+from navigator.llm.usage import totals  # noqa: E402
 from navigator.sessions import Navigator, apply_settings, service_up  # noqa: E402
 from sample_profiles import DEFAULT_PERSONA, PERSONAS, TOWNHOUSE_MONTGOMERY  # noqa: E402
 
@@ -502,6 +503,12 @@ def case_file(view):
                                     "Effect": (t["summary"] or "no material change").split(": ", 1)[-1],
                                     "Made worse": ", ".join(t["worse"]) or "—"}
                                    for t in tried["tried"]]), hide_index=True, width="stretch")
+    use = totals(case)
+    if use["calls"]:
+        hit = f", {use['cache_hit_rate']:.0%} of input read from the prompt cache" if use["cache_hit_rate"] else ""
+        st.markdown(f"**Claude usage:** {use['calls']} calls, "
+                    f"{use['input_tokens'] + use['cache_read_tokens'] + use['cache_write_tokens']:,} input tokens, "
+                    f"{use['output_tokens']:,} output tokens{hit}")
     st.markdown("**Events**")
     st.dataframe(pd.DataFrame([{"When": e["at"][11:19], "Event": e["kind"],
                                 "Details": json.dumps({k: v for k, v in e.items() if k not in ("at", "kind")})}

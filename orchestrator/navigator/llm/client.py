@@ -12,10 +12,20 @@
 - When the LLM is switched off (NAVIGATOR_LLM=off, or no API key in "auto"),
   every call raises LLMUnavailable("disabled") at once, so each agent uses its
   rule-based fallback. Tests run this way.
+- Prompt caching: the system prompt (fixed per agent) carries a cache breakpoint, so
+  repeat calls from the same agent read it from the cache. Only the per-case user
+  message is new input each time. Prompts under the model's minimum (512 tokens on
+  the 5.5 models) simply aren't cached; nothing fails. Today only the Explainer's
+  prompt (~925 tokens) is long enough; the Critic, Intake and action-plan prompts are
+  ~70-260 tokens, so there is little to save on them.
+- Token usage: each response's usage is recorded for the node that made the call
+  (llm/usage.py puts it on the case file as `llm_call` events).
 """
 from __future__ import annotations
 
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Optional, TypeVar
 
 import anthropic
@@ -34,6 +44,30 @@ class LLMUnavailable(Exception):
 
 
 _client: Optional[anthropic.Anthropic] = None
+_calls: ContextVar[Optional[list]] = ContextVar("llm_calls", default=None)
+
+
+@contextmanager
+def track():
+    """Collect the usage of every Claude call made inside the block: `with track() as calls:`."""
+    token = _calls.set([])
+    try:
+        yield _calls.get()
+    finally:
+        _calls.reset(token)
+
+
+def _record(purpose: str, model: str, resp) -> None:
+    calls = _calls.get()
+    u = getattr(resp, "usage", None)
+    if calls is None or u is None:
+        return
+    calls.append({
+        "purpose": purpose, "model": getattr(resp, "model", None) or model,
+        "input_tokens": u.input_tokens or 0, "output_tokens": u.output_tokens or 0,
+        "cache_read_tokens": getattr(u, "cache_read_input_tokens", None) or 0,
+        "cache_write_tokens": getattr(u, "cache_creation_input_tokens", None) or 0,
+    })
 
 
 def _get_client() -> anthropic.Anthropic:
@@ -54,7 +88,8 @@ def structured(output: type[T], *, system: str, user: str, model: Optional[str] 
             resp = _get_client().beta.messages.parse(
                 model=model,
                 max_tokens=max_tokens,
-                system=system,
+                # The system prompt is the same for every case: cache it.
+                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": user}],
                 output_format=output,
                 output_config={"effort": effort},
@@ -73,6 +108,7 @@ def structured(output: type[T], *, system: str, user: str, model: Optional[str] 
             last_problem = f"invalid structured output ({e.error_count()} errors)"
             continue
 
+        _record(output.__name__, model, resp)
         if resp.stop_reason == "refusal":
             category = getattr(resp.stop_details, "category", None) if resp.stop_details else None
             raise LLMUnavailable(f"refusal ({category or 'unspecified'})")

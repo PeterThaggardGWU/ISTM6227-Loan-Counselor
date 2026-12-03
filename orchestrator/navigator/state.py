@@ -31,6 +31,7 @@ class NavState(TypedDict, total=False):
     critic: Optional[dict]             # {"passed": bool, "fixes": [...]}
     revisions: int
     llm_flags: list[str]               # LLM problems this round (refusals, fallbacks)
+    llm_pending: list[dict]            # Claude usage from before the case file existed (Intake)
     escalation: list[str]              # why a counselor must review this report
     # Human replies
     reply: Optional[dict]              # the borrower's answer after a report
