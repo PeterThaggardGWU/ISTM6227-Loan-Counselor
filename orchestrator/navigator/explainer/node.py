@@ -51,7 +51,8 @@ def explainer(state):
     to_cite = citations if scen.policy and scen.policy.source == "service" else []
 
     previous = state.get("draft") or {}
-    fixes = (state.get("critic") or {}).get("fixes", []) if previous else []
+    # Every fix from every earlier round, so a revision doesn't bring back an earlier problem.
+    fixes = list(dict.fromkeys(f for r in previous.get("critic_rounds", []) for f in r.get("fixes", [])))
     flags = list(state.get("llm_flags") or [])
     writer, fallback = "llm", None
     if state.get("revisions", 0) >= config.MAX_REVISIONS:

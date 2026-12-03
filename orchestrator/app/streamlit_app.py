@@ -117,6 +117,15 @@ def act(fn, *args):
 
 # ── Sidebar: settings and sessions ────────────────────────────────────────────
 
+def claude_on_at_start() -> bool:
+    """Where the Claude switch starts, from NAVIGATOR_LLM in .env: on, or auto with a key, starts
+    it on; off starts it off. Read from the environment, not config.NAVIGATOR_LLM, because the
+    switch itself overwrites that on every rerun. Either way it can be flipped in the sidebar."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return False
+    return os.environ.get("NAVIGATOR_LLM", "auto").strip().lower() in ("on", "auto")
+
+
 def sidebar():
     st.sidebar.header("Settings")
     lm = st.sidebar.text_input("Lender Match URL", config.LENDER_MATCH_URL or "http://localhost:8000")
@@ -133,7 +142,7 @@ def sidebar():
              "would in production (demo step 6: stop the Risk service and rerun).")
     has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
     use_claude = st.sidebar.toggle(
-        "Use Claude (plain English in, explanations out)", False, disabled=not has_key,
+        "Use Claude (plain English in, explanations out)", claude_on_at_start(), disabled=not has_key,
         help="Claude reads what you type in your own words (Intake answers and what-ifs), writes the "
              "explanation, and the Critic reviews it: a few Claude calls per report. Off: forms and "
              "rule-based wording, no API calls." if has_key else

@@ -18,6 +18,7 @@ from sample_profiles import OFFLINE_SETTINGS, TOWNHOUSE_MONTGOMERY_PUD  # noqa: 
 def offline(monkeypatch):
     for key, value in OFFLINE_SETTINGS.items():                # stand-ins, no LLM, fixed rates
         monkeypatch.setattr(config, key, value)
+    monkeypatch.setattr(config, "NARRATIVE_MAX_WORDS", 250)   # tests assume the default, not your .env
 
 
 class Session:

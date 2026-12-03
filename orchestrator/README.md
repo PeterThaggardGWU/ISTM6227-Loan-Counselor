@@ -174,8 +174,10 @@ and set `LENDER_MATCH_URL`, `RISK_URL` and `POLICY_URL` in `.env`. Studio needs 
   - *Use stand-ins for services that aren't running* (on): a service that doesn't answer
     its `/health` check is replaced by its stand-in. Off: its URL is kept, so the call
     fails and the report says "not assessed" (demo step 6).
-  - *Claude writes the explanation* (off): enabled only when `ANTHROPIC_API_KEY` is set
-    before starting the app. On, each report costs a few Claude calls.
+  - *Use Claude*: enabled only when `ANTHROPIC_API_KEY` is set
+    before starting the app. It starts where `NAVIGATOR_LLM` in `.env` says (`on`, or
+    `auto` with a key: on; `off`: off) and can be flipped during a session. On, each
+    report costs a few Claude calls.
   - *Suggest changes after the first report* (on): scenario fan-out.
 
 | Persona | Shows |

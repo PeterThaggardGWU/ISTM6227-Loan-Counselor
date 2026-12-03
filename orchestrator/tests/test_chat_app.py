@@ -16,6 +16,9 @@ def _start(tmp_path, monkeypatch, risk_tier=None):
     if risk_tier:
         monkeypatch.setitem(navigator.graph.SPECIALISTS, "risk", lambda state: {"risk": RiskResult(
             source="service", assessed=True, tier=risk_tier).model_dump(mode="json")})
+    # Ignore the developer's own .env (config.py loads it into the environment): no key here.
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("NAVIGATOR_LLM", raising=False)
     monkeypatch.setenv("NAVIGATOR_DB", str(tmp_path / "ui.sqlite"))
     monkeypatch.setattr(navigator.sessions, "service_up", lambda url, timeout=2.0: False)
     st.cache_resource.clear()

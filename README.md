@@ -104,8 +104,8 @@ From `orchestrator/`, with the venv active (your prompt starts with `(.venv)`):
    changes and the what-if form; the **Counselor** tab has reviews and sign-off; the
    **Case file** tab has every scenario (open any one's report) and Claude's token use; the
    **Graph** tab outlines what ran last.
-4. Optional: with `ANTHROPIC_API_KEY` set (step 3 below), switch on **Use Claude** in the
-   sidebar to type in plain English and have Claude write the explanation; pick the model
+4. Optional: with `ANTHROPIC_API_KEY` set (step 3 below), **Use Claude** in the sidebar
+   starts on (unless `NAVIGATOR_LLM=off`); use it to type in plain English and have Claude write the explanation; pick the model
    there (Haiku is cheapest).
 5. To show "not assessed": stop a service, switch off **Use stand-ins for services that
    aren't running**, and start a session.

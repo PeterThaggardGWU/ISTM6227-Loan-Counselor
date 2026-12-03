@@ -67,3 +67,29 @@ def test_facts_carry_payment_parts_risk_context_and_what_if_ideas():
     assert facts["risk_factor_1"] == f"Credit score: {FACTOR_CONTEXT['Credit score']}"
     assert facts["risk_suggestion_1"] and facts["risk_warning_1"] == "Outside training range."
     assert any("20% or more" in v for k, v in facts.items() if k.startswith("what_if_idea_"))
+
+
+def test_what_if_ideas_dont_promise_fha_mortgage_insurance_ends_at_20_percent():
+    from navigator.explainer.facts import what_if_ideas
+    conv = scen()                                                     # 15% down, conventional
+    assert any("removes mortgage insurance" in i for i in what_if_ideas(conv))
+    d = copy.deepcopy(TOWNHOUSE_MONTGOMERY_PUD)
+    d["purchase"]["loan_type"] = "fha"
+    prof = BorrowerProfile.model_validate(d)
+    fha = Scenario(id=0, label="Baseline", profile=prof, derived=derive(prof, config.assumptions()))
+    ideas = what_if_ideas(fha)
+    assert not any("removes mortgage insurance" in i for i in ideas)
+    assert any("FHA" in i for i in ideas)
+
+
+def test_facts_give_the_reason_a_signal_is_not_assessed():
+    from navigator.explainer.facts import build_facts
+    d = copy.deepcopy(TOWNHOUSE_MONTGOMERY_PUD)
+    d["purchase"]["loan_type"] = "fha"
+    prof = BorrowerProfile.model_validate(d)
+    s = Scenario(id=0, label="Baseline", profile=prof, derived=derive(prof, config.assumptions()),
+                 risk=RiskResult(source="stub", assessed=False,
+                                 note="Risk covers conventional loans only (FHA not assessed)."))
+    facts = build_facts(s, None, approval_signal(s), sustainability_signal(s))
+    assert facts["sustainability_signal"] == "not_assessed"
+    assert "conventional loans only" in facts["sustainability_note_1"]
