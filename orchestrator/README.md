@@ -139,7 +139,7 @@ cp .env.example .env               # then edit .env
 ## Run it
 
 ```bash
-python -m pytest                   # 75 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
+python -m pytest                   # 100 tests: no network, no LLM (one live test runs only with RUN_LIVE_LLM=1)
 python scripts/demo.py             # one session: PUD/condo question, baseline, a what-if, done, sign-off
 streamlit run app/streamlit_app.py # demo UI in the browser: borrower and counselor views (below)
 python scripts/draw_graph.py       # writes docs/graph.mmd and docs/graph.png
@@ -148,8 +148,8 @@ langgraph dev                      # opens LangGraph Studio in the browser
 
 For `demo.py` and Studio to use the real services, start each in its own
 terminal first (`cd lender_match && python main.py`, port 8000;
-`cd risk && python main.py`, port 8001) and set `LENDER_MATCH_URL` and
-`RISK_URL` in `.env`. Studio needs a free LangSmith account;
+`cd risk && python main.py`, port 8001; `cd policy && python main.py`, port 8002)
+and set `LENDER_MATCH_URL`, `RISK_URL` and `POLICY_URL` in `.env`. Studio needs a free LangSmith account;
 `LANGSMITH_TRACING=false` keeps run data on your machine.
 
 ## Demo UI (Streamlit)
@@ -163,9 +163,9 @@ terminal first (`cd lender_match && python main.py`, port 8000;
   final sign-off, where the action plan can be edited.
 - **Case file** tab: every scenario side by side (signals, odds, risk tier, DTI, LTV,
   payment, cash left, which results came from the live models), the event log and notes.
-- **Sidebar:** the Lender Match and Risk URLs (a service that doesn't answer its `/health`
-  check is replaced by its stand-in), the interest-rate assumption (default 7.34), and
-  earlier sessions to reopen.
+- **Sidebar:** the Lender Match, Risk and Policy URLs (a service that doesn't answer its
+  `/health` check is replaced by its stand-in), the interest-rate assumption (default 7.34),
+  a toggle for the suggested changes (fan-out), and earlier sessions to reopen.
 
 Claude is off in the UI for now: every agent uses its rule-based path. Sessions are
 saved in `navigator_sessions.sqlite` (set `NAVIGATOR_DB` to move it), so a refresh or a

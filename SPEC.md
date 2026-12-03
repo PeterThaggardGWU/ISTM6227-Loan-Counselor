@@ -1,11 +1,16 @@
 # SPEC — Mortgage Readiness Navigator: finish and demo
 
-**Demo:** Tuesday, December 8, 2026 · **Spec written:** December 2, 2026 · **Branch:** `demo-candidate-zero`
+**Demo:** Tuesday, December 8, 2026 · **Spec written:** December 2, 2026 (branch `demo-candidate-zero`) · **Updated to match the code:** December 3, 2026 (branch `feat/policy-rag`)
 
 This spec drives Claude Code through the last stretch of the project. It
 combines the project proposal ([`docs/PROPOSAL.md`](docs/PROPOSAL.md),
 summarized in section 2) with what the code base already does (section 4), and
 lists the remaining work in priority order (section 6).
+
+**The code is the source of truth.** Section 4 and the **Status** line under
+each milestone describe what the code does as of the update date above. Where
+the original plan and the code differ, the code wins: update this spec to match
+it, or change the code on purpose and say so here.
 
 ---
 
@@ -21,7 +26,7 @@ lists the remaining work in priority order (section 6).
 3. **Keep every test green.** Run the suites after every milestone (section 3).
    New behaviour gets new tests. Tests must run **offline**: no network, no
    Anthropic API calls, no running services. Use fakes, as
-   `orchestrator/tests/test_explainer_llm.py` does. A live test is allowed only
+   `orchestrator/tests/test_llm.py` does. A live test is allowed only
    behind an opt-in variable (like `RUN_LIVE_LLM=1`).
 4. **Respect the invariants** in section 5. If a task seems to need breaking one,
    stop and ask.
@@ -40,10 +45,13 @@ lists the remaining work in priority order (section 6).
    component table and "Try it out", plus the component's own README), then
    commit with a message that names the milestone (e.g. `M3: Policy retrieval
    over the Selling Guide`). Don't push unless asked.
-9. Keep LLM cost low: use `claude-haiku-5-5` by default, mark the system
-   prompt for prompt caching, and record token usage on the case file as the
-   Explainer does. Claude models reject the `temperature` parameter, so don't
-   pass it.
+9. Keep LLM cost low: `.env.example` sets `EXPLAINER_MODEL=claude-haiku-5-5`
+   for development (defaults: `LLM_MODEL=claude-opus-5-5` for Intake, the
+   Explainer and the action plan; `CRITIC_MODEL=claude-sonnet-5-5`). Every call
+   goes through `navigator/llm/client.py` (`structured()`). Claude models reject
+   the `temperature` parameter, so don't pass it. **Not done yet:** that client
+   neither marks system prompts for prompt caching nor records token usage on
+   the case file.
 
 ---
 
@@ -71,9 +79,9 @@ a lending decision.
 | Intake | Interviews until the profile is complete and consistent; turns what-if requests into profile changes | LLM with structured output; DTI/LTV calculators (`mrn_shared.derive`) |
 | Lender Match | Ranks lenders, estimates approval odds | Lender Match service (formerly Loan Arranger), LightGBM **Model B** on HMDA |
 | Risk | Chance of serious delinquency; tier, factors, suggestions | Risk service: MRI Phase 6 origination-time LightGBM (`phase6_h24`) |
-| Policy | Guideline passages this case raises | Retrieval over the Fannie Mae Selling Guide (Reg B and HMDA rules if added) |
+| Policy | Guideline passages this case raises | Policy service: code rules pick the situations, hybrid retrieval (BM25 + local embeddings) over the Fannie Mae Selling and Servicing Guides (Reg B and HMDA rules if added) |
 | Explainer | The report: two signals, lenders, cited reasons, before/after, what-if ideas | LLM narrative; code writes every number, table, signal and the disclaimer |
-| Critic | Checks every draft before anyone sees it | Rule checks, plus an optional LLM review of tone and steering |
+| Critic | Checks every draft before anyone sees it | Rule checks, then (for LLM-written drafts, when the LLM is on) an LLM review by a different model (`CRITIC_MODEL`) |
 
 What-if is a mode of the Orchestrator, not an eighth agent.
 
@@ -93,17 +101,21 @@ What-if is a mode of the Orchestrator, not an eighth agent.
 
 1. **Versioned case file:** each round is a numbered `Scenario` with its
    parent, changes, reruns, derived figures, results and report.
-2. **Rerun only what changed:** `orchestrator/navigator/routing.py` (`AFFECTS`);
+2. **Rerun only what changed:** `orchestrator/navigator/core/routing.py` (`AFFECTS`);
    an unknown field reruns everything.
-3. **Two signals, decided by code:** approval from the best lender's
-   approval probability (green ≥ `APPROVAL_GREEN`, yellow ≥ `APPROVAL_YELLOW`);
-   sustainability from the Risk tier (low → green, moderate → yellow, elevated
-   → red). Tiers: low < 0.5%, moderate 0.5–2%, elevated ≥ 2%.
+3. **Two signals, decided by code** (`navigator/explainer/signals.py`):
+   approval from the mean approval probability of the top 3 lenders with at
+   least `MIN_LENDER_APPLICATIONS` (200) past applications (green ≥
+   `APPROVAL_GREEN`, yellow ≥ `APPROVAL_YELLOW`), capped at yellow when the
+   credit score is below 620; sustainability from the Risk tier (low → green,
+   moderate → yellow, elevated → red), raised to at least yellow when DTI is
+   above 50%. Tiers: low < 0.5%, moderate 0.5–2%, elevated ≥ 2%.
 4. **Intake loop:** required fields present and consistent; asks PUD or condo
    for a townhouse; optional details never block (estimates fill in, labelled).
 5. **Critic loop** before any human sees a report.
 6. **Stopping rules:** the borrower is done; `MAX_ROUNDS` reached; or two rounds
-   in a row change nothing material. The session ends with an action plan and
+   in a row change nothing material (then MRN offers to wrap up; it doesn't
+   force it). The session ends with an action plan and
    a counselor handoff, never in silence.
 7. **What-if guardrails:** only financial and property fields are editable;
    protected traits never; values bounds-checked (no negative debts, no down
@@ -118,7 +130,7 @@ What-if is a mode of the Orchestrator, not an eighth agent.
 | FHA | In for Lender Match; out for Risk (`assessed: false`, "risk not assessed") |
 | Delinquency definition | 90+ days delinquent or foreclosure-track exit within the first 24 monthly payments |
 | Agent framework | LangGraph for the agent loop |
-| Demo UI | A **Streamlit** app (`orchestrator/app.py`). LangGraph Studio is a developer tool only and is not used in the demo |
+| Demo UI | A **Streamlit** app (`orchestrator/app/streamlit_app.py`). LangGraph Studio is a developer tool only and is not used in the demo |
 
 ---
 
@@ -126,55 +138,65 @@ What-if is a mode of the Orchestrator, not an eighth agent.
 
 | Folder | What it is | Python / venv | Tests |
 |---|---|---|---|
-| `orchestrator/` | LangGraph loop (`navigator/`), agents (`navigator/agents/`), Explainer prompt (`prompts/explainer.md`), scripts | 3.12, `orchestrator/.venv` | `python -m pytest` → 21 passed, 1 skipped |
+| `orchestrator/` | LangGraph loop (`navigator/graph.py`), one package per box: `core/` (routing, specialist guard, stopping, escalation), `intake/`, `explainer/`, `critic/`, `human/` (borrower and counselor), `suggest/` (fan-out), `stop/` (action plan), `llm/`, and Peter's specialists in `agents/`; `sessions.py` (start / reply / view); Explainer prompt `prompts/explainer.md`; Streamlit app `app/streamlit_app.py`; `scripts/` | 3.12, `orchestrator/.venv` | `python -m pytest` → 100 passed, 1 skipped (live LLM test) |
 | `shared/` | `mrn_shared`: schema, `derive()` (payment, back-end DTI, LTV/CLTV, Fannie property code), mortgage-insurance grid, property-tax table, `apply_changes()` | installed editable into each venv | `python -m pytest` → 11 passed |
 | `risk/` | FastAPI service on port 8001 (`/health`, `/score`), MCP server, `model_bundle/` from MRI | 3.12, `risk/.venv`, lightgbm **4.7.0** | `python -m pytest` → 61 passed |
-| `lender_match/` | FastAPI service on port 8000 (`/health`, `/recommend`, `/lenders/{state_code}`), MCP server, training pipeline | **3.11**, `lender_match/.venv`, lightgbm 4.6.0, scikit-learn 1.8.0 (pinned pickles) | — |
-| `policy/` | `sources/`: Selling Guide (Nov 4, 2026) and Servicing Guide (Oct 14, 2026) PDFs; no code yet | — | — |
-| `docs/` | Original proposal and the design review (.docx) | — | — |
+| `lender_match/` | FastAPI service on port 8000 (`/health`, `/recommend`, `/lenders/{state_code}`), MCP server, training pipeline | **3.11**, `lender_match/.venv`, lightgbm 4.6.0, scikit-learn 1.8.0 (pinned pickles) | `tests/test_income_units.py` (dollars → HMDA thousands) |
+| `policy/` | FastAPI service on port 8002 (`/health`, `/cite`, `/search`) over the Selling Guide (Nov 4, 2026) and Servicing Guide (Oct 14, 2026) PDFs in `sources/`; committed index in `index/`; `build_index.py`, `fetch_model.py`, `evaluate.py` | 3.12, `policy/.venv`, ONNX Runtime (no PyTorch) | `python -m pytest` → 28 passed, 1 skipped (`RUN_POLICY_INDEX=1` tests the built index) |
+| `docs/` | `PROPOSAL.md`, the original proposal (PDF, .docx) and the design review (.docx) | — | — |
 | `_mri_import/` | Read-only copy of the MRI project, gitignored. **Don't modify or import from it.** | — | — |
 
-Commands (Git Bash on Windows, from the component folder, venv active):
+Commands (Git Bash on Windows, from the component folder, venv active; on
+macOS/Linux use `.venv/bin/python`):
 
 ```bash
 python -m pytest                          # each component
-python scripts/demo.py                    # orchestrator: baseline → what-if → done
-EXPLAINER_MODE=llm python scripts/demo.py # with Claude writing the narrative
-streamlit run app.py                      # orchestrator: the demo UI (M6)
+python scripts/demo.py                    # orchestrator: PUD/condo question, baseline, a what-if, done, sign-off
+NAVIGATOR_LLM=on python scripts/demo.py   # the same with Claude (needs ANTHROPIC_API_KEY in .env)
+streamlit run app/streamlit_app.py        # orchestrator: the demo UI (M6), Claude off for now
 langgraph dev                             # LangGraph Studio (developer tool, not the demo)
 python scripts/draw_graph.py              # orchestrator/docs/graph.mmd (+ .png)
-.venv/Scripts/python main.py              # lender_match (8000) or risk (8001)
+.venv/Scripts/python main.py              # lender_match (8000), risk (8001) or policy (8002)
+python fetch_model.py                     # policy: embedding model, once per machine
+python evaluate.py                        # policy: retrieval scores on the gold and holdout sets
 ```
 
 The components talk over HTTP (and MCP), never by Python imports across
-venvs. `orchestrator/.env` sets `LENDER_MATCH_URL` and `RISK_URL`; empty means
-"use the stand-in".
+venvs. `orchestrator/.env` sets `LENDER_MATCH_URL`, `RISK_URL` and `POLICY_URL`;
+empty means "use the stand-in".
 
 ---
 
 ## 4. Current state against the proposal
 
+As of December 3, 2026 (branch `feat/policy-rag`). Paths are under
+`orchestrator/navigator/` unless they start with a component folder.
+
 | Proposal item | State | Where |
 |---|---|---|
-| Orchestrator loop, interrupts, `MAX_ROUNDS` | **Done** | `navigator/graph.py`, `agents/borrower.py` |
-| Shared, versioned case file | **Done** | `mrn_shared.schema` (`CaseFile`, `Scenario`) |
-| Rerun only what changed | **Done** | `navigator/routing.py` |
-| Parallel Lender Match ∥ Risk ∥ Policy, join | **Done** | conditional fan-out in `graph.py` |
+| Orchestrator loop, interrupts, `MAX_ROUNDS` | **Done** | `graph.py`, `human/borrower.py`, `core/stopping.py` |
+| Shared, versioned case file (schema v0.2) | **Done**: scenarios with parent, changes, reruns, results and report; event log, counselor notes, action plan | `shared/src/mrn_shared/schema.py` |
+| Rerun only what changed | **Done** | `core/routing.py` (`AFFECTS`) |
+| Parallel Lender Match ∥ Risk ∥ Policy, join | **Done** | `graph.py`; each wrapped by `core/specialists.guarded()` |
 | Back-end DTI with full housing payment (P&I, county/state tax, insurance, MI grid, HOA) | **Done** | `shared/src/mrn_shared/derive.py` |
-| Lender Match agent → real service (Model B) | **Done** (HTTP; stand-in if URL empty or service down) | `agents/lender_match.py` |
-| Risk agent → real MRI model | **Done** (HTTP; stand-in if URL empty or service down) | `agents/risk.py`, `risk/` |
-| Two signals by code | **Done** | `agents/signals.py` |
-| Explainer: template + LLM, facts layer, code-written tables | **Done** | `agents/explainer.py`, `explainer_llm.py`, `facts.py` |
-| Critic rule checks (numbers, citations, decision language, disclaimer) | **Done** | `agents/critic.py` |
-| What-if guardrails: bounds check | **Partial**: down payment vs savings only; no editable-field whitelist | `agents/borrower.py` |
-| Intake as an LLM interview; plain-language what-ifs | **Missing**: validates a structured dict and asks for missing fields; what-ifs must be dotted-path JSON | `agents/intake.py` |
-| Policy retrieval with real citations | **Missing**: placeholder citations | `agents/policy.py`, `policy/` |
-| Scenario fan-out ("which change helps most") | **Missing**: `facts.what_if_ideas` lists ideas as text only | — |
-| Failed branch → "not assessed" | **Partial**: a failed service falls back to **stand-in numbers**, not "not assessed"; fixed 30 s timeout | `agents/lender_match.py`, `agents/risk.py` |
-| Stop on "no material change"; final action plan + counselor sign-off | **Missing**: `finish` only sets the status | `agents/borrower.py` |
-| Critic LLM review of tone and steering | **Missing** (optional) | `agents/critic.py` |
-| Multi-round persona evaluation and metrics | **Missing**: one sample profile | `scripts/sample_profiles.py` |
-| Streamlit demo UI | **Missing**: terminal script and LangGraph Studio only | `scripts/demo.py` → new `app.py` (M6) |
+| Lender Match agent → real service (Model B) | **Done** (HTTP; stand-in if URL empty **or the call fails**, see M5) | `agents/lender_match.py` |
+| Risk agent → real MRI model | **Done** (HTTP; stand-in if URL empty **or the call fails**, see M5) | `agents/risk.py`, `risk/` |
+| Policy retrieval with real citations | **Done** (M3): HTTP; stand-in if URL empty, "unavailable" if the call fails | `agents/policy.py`, `policy/` |
+| Two signals by code | **Done** | `explainer/signals.py` |
+| Explainer: facts sheet, LLM narrative, template fallback, code-written sections | **Done** | `explainer/` (`facts.py`, `writer.py`, `template.py`), `prompts/explainer.md` |
+| Critic rule checks (decision language, protected traits, steering, disclaimer, numbers, citations, signal lines, narrative length) | **Done** | `critic/rules.py` |
+| Critic LLM review | **Done** (M8): runs on LLM drafts when the LLM is on; can only add fixes | `critic/reviewer.py` |
+| Intake interview with LLM reading free text; plain-language what-ifs | **Done** (M2) in the graph and `demo.py`; **not in the Streamlit UI** (form only, Claude off) | `intake/`, `human/borrower.py` |
+| What-if guardrails: editable-field allow-list, bounds, no-op check | **Done** | `core/routing.EDITABLE_PATHS`, schema validators, `human/borrower.py` |
+| Scenario fan-out ("what would help most") | **Done** (M4) for the baseline; not yet run against the real services | `suggest/`, `docs/scenario-fanout.md` |
+| Failed branch → "not assessed" | **Partial**: exceptions and timeouts (`SPECIALIST_TIMEOUT_S`, 30 s) give "unavailable", and Policy reports a failed call as unavailable; Lender Match and Risk still catch HTTP errors and return **stand-in numbers** (B7) | `core/specialists.py`, `agents/` |
+| Escalation to a counselor before the borrower sees a report | **Done**: red sustainability, red approval with risk not assessed, both models unavailable, an LLM refusal, or a draft that fails the Critic after `MAX_REVISIONS` | `core/escalation.py`, `human/counselor.py` |
+| Stop on "no material change"; action plan; counselor sign-off | **Done** (M5) | `core/stopping.py`, `stop/`, `human/counselor.py` |
+| Streamlit demo UI | **Partial** (M6): borrower, counselor and case-file tabs; suggestions with "Try this"; no persona picker, chat box or graph tab | `app/streamlit_app.py`, `sessions.py` |
+| Demo personas and runner | **Missing** (M1): one sample borrower (Montgomery townhouse, plus its PUD variant); `demo.py` has no `--persona` | `scripts/sample_profiles.py`, `scripts/demo.py` |
+| Monotonicity tests | **Missing**: `suggest/effect.py` records anything a lever made worse (`worse`), but no test asserts the direction | — |
+| Multi-round persona evaluation and metrics | **Missing** (M7) | — |
+| Prompt caching, token usage on the case file | **Missing** | `llm/client.py` |
 | Several target areas side by side | **Missing** (stretch) | — |
 | Lender Match over MCP | Not needed: HTTP works; MCP servers exist for Claude Desktop | — |
 
@@ -185,14 +207,16 @@ venvs. `orchestrator/.env` sets `LENDER_MATCH_URL` and `RISK_URL`; empty means
 1. **No lending decisions.** No "approved", "denied", "qualify", "guarantee"
    language anywhere a borrower sees; every report carries the "not a lending
    decision" disclaimer.
-2. **Numbers come from code.** Every number in LLM-written text must appear in
-   the facts (`critic.unsupported_numbers`, absolute tolerance 0.51 plus
-   `DOMAIN_NUMBERS`). The LLM never computes, and never decides a signal.
+2. **Numbers come from code.** Every number in LLM-written text must appear on
+   the facts sheet (`critic/rules.py`; only rounding to a whole number is
+   allowed, no relative tolerance). The LLM never computes, and never decides a
+   signal.
 3. **Match, never steer.** Lender Match always calls Model B
    (`"model_variant": "B"`). Protected traits are never collected by Intake,
    never editable in a what-if, never sent to any model.
 4. **Monotonicity.** Raising credit score or down payment, or lowering debts,
-   must never worsen either signal or the Risk probability. Test it.
+   must never worsen either signal or the Risk probability. Test it (no test
+   yet: see section 4).
 5. **DTI is back-end** (all debts + full housing payment, over gross monthly
    income), computed only in `mrn_shared.derive`.
 6. **Risk scope:** conventional purchase loans, principal residence, 1–4
@@ -216,6 +240,11 @@ only if time allows. A suggested schedule is at the end of this section.
 
 ### M1 (P0) — Demo personas and a demo runner
 
+**Status: not started.** `scripts/sample_profiles.py` has the Montgomery
+townhouse (`TOWNHOUSE_MONTGOMERY`) and its PUD variant only; `demo.py` has no
+`--persona` or `--rounds`, but it already answers whichever pause the session
+reaches (Intake questions, report, counselor review, sign-off).
+
 **Goal:** repeatable demo sessions, each showing a different behaviour.
 
 - `orchestrator/scripts/sample_profiles.py`: keep `TOWNHOUSE_MONTGOMERY`; add
@@ -238,6 +267,25 @@ services up; tests assert each persona's expected signals using stand-ins
 (and mark the expectations that hold only with the real services).
 
 ### M2 (P0) — Intake as an LLM: interview and plain-language what-ifs
+
+**Status: done, in a different shape** (Alekya's `intake/` package):
+
+- No `INTAKE_MODE`. `NAVIGATOR_LLM` (`auto` = on when a key is set, `on`, `off`)
+  switches every LLM step at once; with it off, Intake takes structured answers.
+- Intake asks at most 3 questions per turn (missing fields, PUD or condo,
+  an out-of-area county, DTI above 50%); after `MAX_INTAKE_TURNS` (8) the
+  questions go to a counselor. `intake/extractor.py` reads free-text answers
+  (`extract_profile`) and what-ifs (`parse_what_if`) with structured output.
+  The prompts are inline in `extractor.py`, not in `prompts/intake.md`.
+- `{"action": "what_if", "text": "..."}` works; structured `changes` still work.
+- Guardrails: `core/routing.EDITABLE_PATHS` (the `AFFECTS` keys, leaving out
+  where the borrower lives now and anything that could carry a protected
+  trait); bounds come from the schema validators (credit score 300–850, no
+  negatives, down payment ≤ savings and ≤ price); a what-if that changes
+  nothing is refused.
+- Not done: echoing what was understood. The parsed label becomes the
+  scenario's name in the report heading, nothing more. The Streamlit UI has
+  no free-text box.
 
 **Goal:** the borrower can type in plain English, both at intake and for what-ifs.
 
@@ -267,7 +315,30 @@ parses the Montgomery what-if correctly.
 
 ### M3 (P0) — Policy retrieval over the Selling Guide
 
-**Goal:** real, checkable citations instead of placeholders.
+**Status: done** (2026-12-02, branch `feat/policy-rag`). How it works and the
+retrieval scores: [`policy/README.md`](policy/README.md). Where it differs from
+the plan below:
+
+- **A service, not an in-process index.** `policy/` runs on port 8002 in its own
+  venv, like Lender Match and Risk; `agents/policy.py` calls `POLICY_URL`. Set
+  but down → `source="unavailable"` (the M5 behaviour); empty → the stand-in.
+- **Topics from the PDFs' bookmarks** (728 topics, 3,907 passages), not from
+  parsing topic IDs out of the text.
+- **The Servicing Guide is included** for two rules: when mortgage insurance ends
+  (LTV > 80) and hardship options (DTI > 45).
+- **Hybrid retrieval, not lexical only:** BM25 plus local `bge-small-en-v1.5`
+  embeddings on ONNX Runtime (no PyTorch, no API key), fused by weighted rank.
+  The citations stay deterministic: nine code rules pick the topics and anchor
+  each excerpt on verbatim phrases; search matters only for `/search`, a
+  missing anchor or a renumbered topic. Without the model (`fetch_model.py`
+  not run) the service runs BM25-only.
+- **New optional schema fields:** `Citation.why` (the plain-language reason the
+  report prints) and `PolicyResult.note` (FHA: HUD rules, not indexed).
+- **Critic:** the language and number checks skip the guides' own text, which
+  says "guarantee", "qualify", "sex" and "marital".
+- Gold set of 30 questions plus a 15-question holdout (`policy/evaluate.py`).
+
+The original plan:
 
 - `policy/build_index.py`: extract text from
   `policy/sources/Selling-Guide_11-04-26_v3highlight.pdf` (pypdf or pdfplumber),
@@ -296,6 +367,26 @@ passage; the Critic's citation check passes in template and LLM modes; tests
 run on a tiny fixture index, not the full PDF.
 
 ### M4 (P0) — Scenario fan-out: "which change helps most"
+
+**Status: done, in a different shape** (`navigator/suggest/`; how and why in
+`orchestrator/docs/scenario-fanout.md`):
+
+- After the **baseline only**, `suggest_levers` builds up to 5 levers from the
+  borrower's numbers: a bigger down payment (up to 20%), paying off the biggest
+  debt, a 10% cheaper home, and both of the first two; "stretch" versions
+  that need more savings are kept but marked with how much more to save. No
+  nearby-county or condo ↔ PUD lever.
+- `Send` runs one `score_lever` per lever (Lender Match and Risk only), then
+  `rank_levers` orders them by signals, then Risk tier, then approval odds
+  (only moves of `MATERIAL_ODDS_CHANGE` or more), then DTI, then cash needed;
+  affordable levers before ones the borrower would have to save for.
+- Stored as `CaseFile.suggestions` (scenarios with `kind="suggested"`, each with
+  a `Suggestion`), which don't count as borrower rounds. The report shows the
+  top `MAX_SUGGESTIONS` (3) under "What would help most".
+- Setting `SUGGEST_LEVERS=on|off` (not `FAN_OUT`). Pick one with
+  `{"action": "what_if", "suggestion": n}` (not `lever`); its Lender Match and
+  Risk results are reused.
+- Not yet run against the real services.
 
 **Goal:** the showcase of parallelism. After the baseline report, MRN tests
 3–5 levers at once and ranks them.
@@ -327,6 +418,23 @@ a normal what-if scenario.
 
 ### M5 (P0) — "Not assessed" on failure, stopping rules, counselor sign-off
 
+**Status: partly done.**
+
+- Failure handling: `core/specialists.guarded()` turns an exception or a timeout
+  (`SPECIALIST_TIMEOUT_S`, default 30, not `SERVICE_TIMEOUT_S` 10) into
+  `source="unavailable"`, and the Policy agent returns "unavailable" when its
+  call fails. **Still open (B7):** `agents/lender_match.py` and `agents/risk.py`
+  catch HTTP errors themselves and return stand-in numbers.
+- No-material-change: done in `core/stopping.py`. After `NO_PROGRESS_ROUNDS` (2)
+  what-ifs where neither signal changed and approval odds moved less than
+  `MATERIAL_ODDS_CHANGE` (2 points), MRN offers to wrap up. The Risk probability
+  isn't part of the test.
+- Finish: done, as two nodes. `action_plan` (`stop/`) writes 3–5 steps by rule
+  (the LLM may reword them), aimed at the strongest scenario whose cash left
+  covers estimated closing costs (3% of the price). `counselor_signoff` then
+  pauses for the counselor to approve with a note or edit the plan, instead of
+  a blank sign-off block. `give_up` and `MAX_ROUNDS` take the same path.
+
 - **Failure handling:** when a service URL **is set** but the call fails or
   times out, return `assessed=False` (Risk) or no lenders with
   `best_approval_probability=None` (Lender Match), so the signal is
@@ -348,6 +456,22 @@ published), the no-change prompt, and the final report for `done` and `give_up`.
 
 ### M6 (P0) — Streamlit demo app
 
+**Status: partly done** (`orchestrator/app/streamlit_app.py`, not `app.py`):
+
+- Built on `navigator/sessions.py` (start, reply, view) with a SQLite
+  checkpointer (`navigator_sessions.sqlite`), not `InMemorySaver` in
+  `st.session_state`, so sessions survive a refresh and can be reopened.
+- Sidebar: Lender Match, Risk and Policy URLs with a `/health` check (stand-in
+  when one doesn't answer), the interest rate, a fan-out toggle, new session,
+  reopen an earlier session.
+- Borrower tab: profile form, Intake questions, the report with signal badges,
+  "Suggested changes" with **Try this**, a what-if form (branch from any
+  scenario), done / stop. Counselor tab: escalated reports and the final
+  sign-off. Case file tab: every scenario side by side and the event log.
+- Missing: persona picker (needs M1), chat box for plain-language answers and
+  what-ifs, graph tab, Explainer mode/model choice. Claude is forced off in the
+  UI. `tests/test_streamlit_app.py` is the smoke test.
+
 **Goal:** the whole demo runs in a Streamlit app; the team decided against
 demoing in LangGraph Studio. Build the skeleton early (right after M1) and add
 each feature as its milestone lands, so the app is never the last thing built.
@@ -359,7 +483,7 @@ each feature as its milestone lands, so the app is never the last thing built.
   `graph.invoke(...)` or `graph.invoke(Command(resume=...))` and renders whatever
   `__interrupt__` holds: Intake questions, or a report. No agent logic in the app.
 - **Sidebar:** persona picker (M1) or "start from scratch"; which services are live
-  (call `/health` on `LENDER_MATCH_URL` and `RISK_URL`; show "stand-in" otherwise);
+  (call `/health` on `LENDER_MATCH_URL`, `RISK_URL` and `POLICY_URL`; show "stand-in" otherwise);
   Explainer mode (template or LLM) and model; a "New session" button.
 - **Main area:**
   - a chat box for Intake answers and plain-language what-ifs (M2); until M2
@@ -388,6 +512,9 @@ those offline).
 
 ### M7 (P1) — Persona evaluation harness
 
+**Status: not started.** There is no `orchestrator/eval/` yet. Each Critic pass
+is already recorded on the draft (`critic_rounds`), which the harness can read.
+
 - `orchestrator/eval/personas/`: start with the M1 personas plus enough to make
   10; the proposal targets 40–60. Each persona: profile, scripted what-ifs,
   expected properties (e.g. "risk tier never rises when debt is paid off").
@@ -405,12 +532,20 @@ is readable enough to show on a slide.
 
 ### M8 (P1) — Critic LLM review (optional)
 
-`CRITIC_LLM=on|off` (default off). After the rule checks pass, one structured
+**Status: done, in a different shape.** There is no `CRITIC_LLM` setting: when
+the LLM is on, `critic/reviewer.py` reviews every LLM-written draft that passed
+the rules, using `CRITIC_MODEL`. It sees only the writer's paragraphs
+(`Report.narrative`). Rule 8 sends back an LLM narrative over
+`NARRATIVE_MAX_WORDS` (250).
+
+The original plan: `CRITIC_LLM=on|off` (default off). After the rule checks pass, one structured
 LLM call reviews tone, steering and unexplained jargon, returning fixes in the
 same list format. The rule checks stay authoritative; the LLM review can add
 fixes but never pass a draft the rules failed.
 
 ### M9 (P1) — Explainer prompt comparison
+
+**Status: not started** (needs M7).
 
 Using M7, run the baseline and current `prompts/explainer.md` on the personas
 in LLM mode; record Critic rejections per draft, revisions and tokens; keep the
@@ -419,7 +554,8 @@ better prompt. (This is step 6 of the Explainer work.)
 ### P2 — Stretch, only if everything above is done
 
 - Several target counties side by side (one Lender Match + Risk run per county).
-- Reg B and HMDA rule sources in Policy.
+- Reg B and HMDA rule sources in Policy (not started; `policy/sources.json`
+  lists what is indexed).
 - Lender Match over MCP via `langchain-mcp-adapters` (HTTP already works).
 - Fairness: recompute disparate impact on Model B; retrain Model B's lender
   embeddings without demographics (see known risks).

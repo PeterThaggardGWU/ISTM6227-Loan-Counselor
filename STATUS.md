@@ -4,7 +4,7 @@ What is built, what is left, and who owns it. Update this file in the same
 commit as the work it describes. Item IDs (B1, D9, E-W1, …) refer to the
 redesign document `design.md` (sections 9, 12 and 13).
 
-_Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `feat/orchestrator-agents` with Peter's `demo-candidate-zero` merged in_
+_Last updated: 2026-12-03 · branch `feat/policy-rag` (on top of `feat/streamlit-ui`, which builds on `integrate/demo-candidate-zero`: Alekya's `feat/orchestrator-agents` with Peter's `demo-candidate-zero` merged in)_
 
 ## Ownership
 
@@ -47,8 +47,8 @@ _Last updated: 2026-11-30 · branch `integrate/demo-candidate-zero`: Alekya's `f
 | `stop/` | Action plan from the strongest scenario, end reason | — |
 | `llm/` | One Anthropic SDK wrapper; any failure falls back to the rule-based path | E-O4, E-O5 |
 
-**Tests:** orchestrator 75 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
-**Docs:** `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
+**Tests** (2026-12-03, Linux): orchestrator 100 pass + 1 opt-in live test (`RUN_LIVE_LLM=1`); shared 11; policy 28 + 1 opt-in test of the built index (`RUN_POLICY_INDEX=1`); lender_match 2. All run with `NAVIGATOR_LLM=off` and stand-in specialists (no network, no API key). `risk/tests` need the Risk venv (LightGBM 4.7) and were not run in the merge.
+**Docs:** `SPEC.md` (finish-and-demo plan, milestones M1–M9), `policy/README.md` (how retrieval works, eval scores), `orchestrator/README.md` (run and reply formats), `orchestrator/docs/modular-design.html` (module design), `orchestrator/docs/graph.png`.
 
 ## Not verified yet
 
