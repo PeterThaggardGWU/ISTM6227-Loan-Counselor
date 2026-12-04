@@ -64,6 +64,13 @@ connected use stand-ins, and every report says which ones those are.
   Windows, the python.org installer includes the `py` launcher used below; run
   `py -0` to list the versions you have.
 
+**Shortcut:** after cloning, `bash install-venvs.sh` (from the repo folder, in Git Bash or
+macOS/Linux bash) does steps 1 and 4's setup for all four components: it creates each
+venv with the right Python, installs its requirements, downloads Policy's embedding model
+and creates `orchestrator/.env` from `.env.example` (the team's settings), then asks for
+your Claude API key (Enter alone skips it; Claude then stays off). It's safe to run again after a pull;
+`bash install-venvs.sh --help` lists the options. The manual steps follow.
+
 ### 1. Clone and set up the Orchestrator
 
 ```bash
