@@ -1,0 +1,8 @@
+# Line endings that must not change on checkout (Git for Windows converts text to CRLF by default).
+
+# LightGBM text model: its tree_sizes= header gives each tree's size in bytes, so an
+# added \r per line breaks loading ("Model format error, expect a tree here").
+risk/model_bundle/model.txt -text
+
+# Shell scripts: bash fails on CRLF ("$'\r': command not found").
+*.sh text eol=lf
