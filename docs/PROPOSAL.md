@@ -1,6 +1,6 @@
 # Mortgage Readiness Navigator — Proposal
 
-Dec 2, 2026 · Thaggard
+Dec 4, 2026 · Thaggard
 
 > Exported from the Claude Doc "Mortgage Readiness Navigator — Proposal". The doc is the
 > master copy; re-export this file after editing it. The architecture diagram is redrawn
@@ -8,7 +8,7 @@ Dec 2, 2026 · Thaggard
 
 ## Summary
 
-Mortgage Readiness Navigator (MRN) helps a prospective first-time homebuyer and their housing counselor answer two questions before anyone applies for a mortgage: **Can you get approved?** and **Can you sustain the payments?** An Orchestrator runs a loop with the borrower. Intake builds a profile; Lender Match, Risk and Policy run in parallel; an Explainer writes a plain-English report that a Critic checks; then the borrower plays what-if until they are done, and a counselor signs off on the final report.
+Mortgage Readiness Navigator (MRN) helps a prospective first-time homebuyer and their housing counselor answer two questions before anyone applies for a mortgage: **Can you get approved?** and **Can you sustain the payments?** Answering them before the application, not after a denial, spares the borrower wasted credit pulls and fees and sends lenders applicants who are ready. An Orchestrator runs a loop with the borrower. Intake builds a profile; Lender Match, Risk and Policy run in parallel; an Explainer writes a plain-English report that a Critic checks; then the borrower plays what-if until they are done, and a counselor signs off on the final report.
 
 Five design choices make MRN an agent system rather than a pipeline:
 
@@ -18,14 +18,99 @@ Five design choices make MRN an agent system rather than a pipeline:
 4. **Parallel scenario fan-out.** The system tests several likely what-ifs at once and says which change helps most, instead of waiting to be asked.
 5. **Two readiness signals, not one blended score**, so the borrower can see which problem to work on.
 
-## Problem, users and scope
+## The business problem
 
-Buyers apply blind: they don't know which lenders approve applicants like them, each application can mean a hard credit pull, and some approved borrowers fall behind in the first years. MRN gives them an estimate before they apply, and a safe way to test what would improve it.
+A first-time buyer's mortgage application is an expensive experiment for everyone involved. The buyer learns whether they were ready only after a lender says no. The lender learns it only after paying to work the file. The housing counselor who could have caught the problem earlier does that work by hand, one client at a time.
+
+### Borrowers apply blind
+
+- **They don't know which lenders approve people like them.** Denial rates on home-purchase applications have run between 12% and 16% in recent years. First-time buyers are denied far more often than people buying a second home or an investment property, and denials climb steeply with debt-to-income: above 60% DTI, more than 80% of applications are denied.[^stlfed]
+- **Every attempt costs something.** Each application can mean a hard credit inquiry, fees, weeks of waiting and lost confidence. A buyer denied once or twice may stop trying.
+- **The riskiest years come right after closing.** Falling behind in the first two or three years hurts most: little equity, savings spent on the down payment, and a damaged credit record just as they start building one. Nothing in today's process estimates that risk before they apply.
+
+### Lenders pay for applicants who aren't ready
+
+- **A denied or withdrawn application costs money and earns nothing.** Independent mortgage banks spent about \$11,600 in production expense for each loan they closed in the third quarter of 2026, and lost an average of \$30 per loan on production.[^mba] Those costs are spread over the loans that close, so every file that is worked and then denied or withdrawn raises the cost of the ones that do.
+- **Early defaults come back to the lender.** Fannie Mae runs early-payment-default reviews on the loans it buys, and a review can end in a demand that the lender buy the loan back.[^fnma] A first-time buyer who falls behind in the first year is a servicing cost and a possible repurchase, not only a bad outcome for the borrower.
+- **Lenders want first-time buyers, but ready ones.** Lenders, and the GSEs they sell to, have mission and fair-lending reasons to serve first-time and lower-income buyers. What they need is those buyers arriving prepared, at a lender whose products fit them.
+
+### Counselors match by hand
+
+- **Counseling is the natural checkpoint, and it helps.** In a NeighborWorks America study of about 75,000 loans, buyers who had pre-purchase counseling were about a third less likely to become delinquent.[^nw] The evidence is not uniform: HUD's randomized first-time-buyer demonstration found no overall effect on 60-day delinquency.[^hud]
+- **Judging readiness and lender fit is manual.** The counselor works the ratios, recalls which lenders have taken similar clients, and explains guidelines from memory. Sessions run long, advice varies from counselor to counselor, and the agency can serve only as many clients as its counselors have hours.
+- **Managers can't easily audit the advice.** What was advised, and why, lives in session notes.
+
+### One gap, three costs
+
+| Party | Needs to know before applying | What happens today | What not knowing costs |
+| --- | --- | --- | --- |
+| **Borrower** | Will a lender approve me? Can I keep up the payments? | Finds out from a denial, or from a missed payment | Credit inquiries, fees, time; delinquency on a new loan |
+| **Lender** | Is this applicant ready, and do my products fit them? | Finds out after paying to process the file | Production cost with no loan to show for it; repurchase exposure on early defaults |
+| **Counselor and agency** | Which lenders fit this client, and what should they fix first? | Works it out by hand in every session | Long sessions, inconsistent advice, limited capacity |
+
+## Users and scope
 
 - **Users:** the borrower drives the what-if loop. A counselor at a HUD-approved housing counseling agency in the DC metro area reviews and signs off on the final report. Agency managers see the reports.
+- **Beneficiaries who never touch it:** lenders don't use MRN and don't receive its reports. They benefit downstream, when a counseled borrower applies to a well-matched lender with a file that is ready.
 - **Loans:** purchase loans for a principal residence, 1–4 units. Lender Match covers conventional and FHA loans; Risk covers conventional loans only and reports FHA as "risk not assessed".
 - **Area:** the DC metro area first. Lender Match and the property-tax estimates work for any US state and county.
 - **Not a lending decision:** MRN estimates and explains. It never approves, denies or guarantees anything.
+
+## The solution in business terms
+
+Move the readiness check from after the application to before it, and make it a standard, repeatable part of every counseling session. Instead of applying and learning from a denial, the borrower sees an estimate, tries the changes that would improve it, and applies only when ready, to lenders that approve applicants like them.
+
+### Who does what
+
+| Role | Today | With MRN |
+| --- | --- | --- |
+| **Borrower** | Applies, waits, learns from a denial | Answers questions once, sees two readiness signals, tries what-ifs, leaves with an action plan |
+| **Housing counselor** | Works the numbers and lender fit by hand; explains guidelines from memory | Reviews a drafted report with cited guidelines; spends the session on the plan; signs off |
+| **Agency manager** | Little visibility into what was advised | Every session leaves a versioned, auditable case file |
+| **Lender** | Receives whoever applies | Receives applicants who checked readiness and fit before applying |
+
+### The process
+
+1. **Intake.** The borrower describes income, debts, savings, credit score, and the home they want and where. Gaps and contradictions are cleared up on the spot.
+2. **Readiness check.** Three questions are answered at once: which lenders approve applicants like this one, how likely the loan is to run into trouble in its first two years, and which guidelines apply.
+3. **Readiness report.** A plain-English report gives two signals, *can you get approved?* and *can you sustain the payments?*, with the reasons behind each, the guidelines they rest on, and suggested changes. It is checked for accuracy and fairness before anyone reads it.
+4. **Work the plan.** The borrower tries changes: a larger down payment, paying off the car, a different county, a condo. Each round shows what moved since the last one.
+5. **Counselor sign-off.** The counselor reviews the final report and action plan and signs off, or sends the client back to keep working.
+6. **Apply when ready.** The borrower applies to one or two well-matched lenders, or keeps working the plan and comes back.
+
+```mermaid
+flowchart LR
+    A["Borrower meets<br/>counselor"] --> I["Intake"]
+    I --> C["Readiness check"]
+    C --> R["Readiness report"]
+    R --> Q{"Ready?"}
+    Q -- "not yet" --> W["Work the plan<br/>(what-if)"]
+    W --> C
+    Q -- "yes" --> S["Counselor<br/>sign-off"]
+    S --> L["Apply to a<br/>well-matched lender"]
+```
+
+### What success looks like
+
+| Outcome | Who gains | Business measure | Prototype proxy (see Evaluation) |
+| --- | --- | --- | --- |
+| Fewer denials | Borrower, lender | Denial rate of counseled clients who apply; share applying to a top-matched lender | Persona pass rate |
+| Fewer early delinquencies | Borrower, lender | Serious delinquency in the first 24 payments among counseled clients | Risk recall; monotonicity |
+| Shorter, more consistent sessions | Counselor, agency | Session time; variation across counselors | Time to report; consistency |
+| Auditable advice | Agency, lender | Share of reports with every claim traced to a source | Faithfulness; citation accuracy |
+
+### From process to agents
+
+Each step of the process becomes a job for one agent, under an Orchestrator that plays the part of the counselor's session plan: it decides what to do next, what to redo after a change, and when to stop.
+
+| Process step | Done by |
+| --- | --- |
+| Intake | Intake agent |
+| Readiness check | Lender Match, Risk and Policy, in parallel |
+| Readiness report | Explainer, checked by the Critic |
+| Work the plan | The Orchestrator's what-if mode, rerunning only what a change affects |
+| Counselor sign-off | The counselor: the human step in the loop |
+| Apply when ready | Outside MRN |
 
 ## Architecture
 
@@ -160,3 +245,11 @@ The four scope questions raised in the design review are settled.
 - **Model B's lender embeddings were trained with demographics.** Model B leaves out protected traits as inputs; if it must be fully demographics-free, retrain the embeddings without them.
 - **Today's rates are outside the Risk model's training range.** The model was trained on 2010–14 loans, when 30-year rates were 3.35–5.10%. Reports lead with the tier, and the Risk service warns whenever an input is out of range.
 - **Some payment parts are estimates.** Insurance rates are placeholders, and property tax uses county averages unless the borrower has a listing. The report labels every estimated part.
+
+## Sources
+
+[^stlfed]: Federal Reserve Bank of St. Louis, ["The Determinants of Mortgage Denial"](https://www.stlouisfed.org/publications/review/2026/may/determinants-of-mortgage-denial) (*Review*, May 2026; working paper [2026-007](https://s3.amazonaws.com/real.stlouisfed.org/wp/2026/2026-007.pdf)), and ["The Mortgage Borrower Who Can't Fail and the One Who Can't Win"](https://www.stlouisfed.org/on-the-economy/2026/jun/mortgage-borrower-who-can-not-fail-one-who-can-not-win) (*On the Economy*, June 2026). Both use public HMDA data.
+[^mba]: Mortgage Bankers Association, Quarterly Mortgage Bankers Performance Report, Q3 2026, as reported by [National Mortgage Professional](https://nationalmortgageprofessional.com/news/lenders-swing-losses-mba-warns-more-job-cuts) (Nov 18, 2026): production expense \$11,615 per loan, net production loss \$30 per loan. Q1 2026 expense was \$11,898 per loan ([MBA](https://newslink.mba.org/mba-newslinks/2026/may//mba-imbs-production-profits-remain-flat-in-first-quarter)).
+[^fnma]: Fannie Mae Selling Guide, [A2-3.2-01, Loan Repurchases and Make Whole Payments Requested by Fannie Mae](https://www.fanniemae.com/content/guide/selling/a2/3.2/01.html).
+[^nw]: Federal Reserve Bank of Minneapolis, ["Study confirms that pre-purchase counseling reduces mortgage delinquencies"](https://minneapolisfed.org/article/2013/study-confirms-that-prepurchase-counseling-reduces-mortgage-delinquencies) (2013), summarizing Experian and Neil Mayer & Associates for NeighborWorks America. An earlier Freddie Mac study found counseled Affordable Gold borrowers 19% less likely to reach 90 days delinquent: Hirad and Zorn, ["A Little Knowledge Is a Good Thing"](https://www.jchs.harvard.edu/sites/default/files/liho01-4.pdf) (2001).
+[^hud]: HUD, [First-Time Homebuyer Education and Counseling Demonstration](https://huduser.gov/portal//portal/sites/default/files/pdf/FTHB-Education-and-Counseling-Demonstration.pdf).
