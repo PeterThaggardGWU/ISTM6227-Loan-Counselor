@@ -6,7 +6,7 @@ compose() builds every report, whoever wrote the narrative:
     **Can you get approved?** <SIGNAL> ...          <- code (signals.py)
     **Can you sustain the payments?** <SIGNAL> ...  <- code
     <narrative>                                     <- LLM (writer.py) or template_narrative()
-    ### Your numbers / Lenders to consider / Guidelines that apply   <- code (facts)
+    ### Your numbers / What would help most / Lenders to consider / Guidelines that apply   <- code (facts)
     disclaimer + what-if offer                      <- code
 
 The template version is also the "pipeline baseline" for evaluation (design.md §11.3).
@@ -24,6 +24,8 @@ DISCLAIMER = ("_This is an estimate to help you prepare. It is not a lending dec
               "only a lender can approve or deny a loan._")
 WHAT_IF_OFFER = ("Want to try a what-if? For example: a larger down payment, paying off a debt, "
                  "a different county or property type.")
+SUGGESTIONS_NOTE = ("We tried these changes for you with the same models, best first. Pick one as your "
+                    "next what-if to see the full report.")
 LENDER_ORDER_NOTE = ("Lenders are listed by the model's estimated approval odds. This is not a "
                      "recommendation of any lender; compare offers from several.")
 
@@ -111,8 +113,16 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
                      f"gross income ({facts['dti_housing_only']} for housing alone)")
     lines += [f"- _{facts[k]}_" for k in _numbered(facts, "note_")]
     lines.append(f"- Cash left after the down payment: {facts['cash_after_down_payment']}")
+    if "save_first" in facts:
+        lines.append(f"- **This scenario assumes you first save about {facts['save_first']} more.** "
+                     "With today's savings it isn't affordable yet.")
     if scen.derived.cash_after_down_payment <= 0:
         lines.append("- **Note:** this leaves nothing for closing costs or cash reserves, which lenders usually expect.")
+
+    suggestions = _numbered(facts, "suggestion_")
+    if suggestions:
+        lines += ["", "### What would help most", *[f"{i}. {facts[k]}" for i, k in enumerate(suggestions, 1)],
+                  "", f"_{SUGGESTIONS_NOTE}_"]
 
     lm = scen.lender_match
     if lm and lm.lenders:
@@ -129,10 +139,14 @@ def compose(scen: Scenario, approval: SignalResult, sustain: SignalResult, facts
 
     if citations:
         lines += ["", "### Guidelines that apply"]
-        lines += [f"{i}. {c.excerpt} ({c.source}{', ' + c.section if c.section else ''})"
-                  for i, c in enumerate(citations, 1)]
+        for i, c in enumerate(citations, 1):
+            lines.append(f"{i}. {c.excerpt} ({c.source}{', ' + c.section if c.section else ''})")
+            if c.why:
+                lines.append(f"    - _Why this applies: {c.why}_")
     elif scen.policy and scen.policy.source == "unavailable":
         lines += ["", "_Guideline references are unavailable for this report._"]
+    elif scen.policy and scen.policy.note:
+        lines += ["", f"_{scen.policy.note}_"]
 
     lines += ["", DISCLAIMER, "", WHAT_IF_OFFER]
     return "\n".join(lines)

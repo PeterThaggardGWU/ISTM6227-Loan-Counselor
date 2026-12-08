@@ -24,7 +24,7 @@ SCHEMA_VERSION = "0.2"
 __all__ = [
     "SCHEMA_VERSION", "STATE_FIPS", "PropertyType", "Debt", "Borrower", "Finances", "Purchase", "BorrowerProfile",
     "Assumptions", "Derived", "LenderOption", "LenderMatchResult", "RiskResult", "Citation",
-    "PolicyResult", "Signal", "Report", "CriticRound", "Scenario", "Event", "Note", "CaseFile",
+    "PolicyResult", "Signal", "Report", "CriticRound", "Suggestion", "Scenario", "Event", "Note", "CaseFile",
 ]
 
 # Two-digit state FIPS codes; a county FIPS starts with its state's code.
@@ -215,11 +215,13 @@ class Citation(BaseModel):
     source: str = Field(description="e.g. 'Fannie Mae Selling Guide'")
     section: Optional[str] = None
     excerpt: str
+    why: Optional[str] = Field(default=None, description="Plain words: why this passage applies to the case")
 
 
 class PolicyResult(BaseModel):
     source: Source
     citations: list[Citation] = Field(default_factory=list)
+    note: Optional[str] = Field(default=None, description="e.g. why nothing was cited (FHA) or why it failed")
 
 
 # ── Report and case file ──────────────────────────────────────────────────────
@@ -236,6 +238,9 @@ class CriticRound(BaseModel):
     passed: bool
     fixes: list[str] = Field(default_factory=list)
     reviewer: Literal["rules", "rules+llm"] = "rules"
+    writer: Optional[Literal["template", "llm"]] = None
+    narrative: list[str] = Field(default_factory=list,
+                                 description="The explanation paragraphs this pass reviewed (to show a rejected draft)")
 
 
 class Report(BaseModel):
@@ -257,6 +262,13 @@ class Report(BaseModel):
     fallback_reason: Optional[str] = Field(default=None, description="Why the template was used instead of the LLM")
 
 
+class Suggestion(BaseModel):
+    """Set on a scenario the system tried for the borrower (kind='suggested')."""
+    summary: str = Field(description="What changed, e.g. 'Paying off the car loan: debt-to-income 41.3% → 33.6%'")
+    cash_needed: Optional[float] = Field(default=None, description="Savings the change uses, dollars")
+    short_by: Optional[float] = Field(default=None, description="More to save before it's affordable; None = affordable now")
+
+
 class Scenario(BaseModel):
     id: int
     label: str
@@ -272,6 +284,7 @@ class Scenario(BaseModel):
     risk: Optional[RiskResult] = None
     policy: Optional[PolicyResult] = None
     report: Optional[Report] = None
+    suggestion: Optional[Suggestion] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -299,6 +312,11 @@ class CaseFile(BaseModel):
                     "done", "gave_up", "signed_off"] = "intake"
     ended_reason: Optional[EndedReason] = None
     scenarios: list[Scenario] = Field(default_factory=list)
+    suggestions: list[Scenario] = Field(
+        default_factory=list,
+        description="What-ifs the system tried for the baseline (kind='suggested'), best first, numbered "
+                    "1..n. Kept apart from `scenarios` so they never become the current scenario or count "
+                    "as a borrower round; picking one creates a normal what-if scenario.")
     events: list[Event] = Field(default_factory=list)
     counselor_notes: list[Note] = Field(default_factory=list)
     action_plan: list[str] = Field(default_factory=list)

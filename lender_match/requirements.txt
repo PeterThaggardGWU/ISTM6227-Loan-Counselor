@@ -6,7 +6,9 @@
 # Training-only packages (shap, umap-learn, matplotlib, seaborn) are listed in
 # requirements.in but not pinned here yet.
 
-# torch below is the CPU build (+cpu), which is not on PyPI:
+# torch below is the CPU build (+cpu), which is not on PyPI. macOS has no +cpu build
+# (its PyPI wheel is already CPU-only), and pywin32 is Windows-only: both carry
+# platform markers, so the same file installs on Windows, macOS and Linux.
 --extra-index-url https://download.pytorch.org/whl/cpu
 
 annotated-doc==0.0.6
@@ -47,7 +49,7 @@ PyJWT==2.15.1
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.33
-pywin32==312
+pywin32==312 ; sys_platform == "win32"
 PyYAML==6.0.3
 referencing==0.37.0
 rpds-py==2026.9.1
@@ -57,7 +59,8 @@ sse-starlette==3.7.0
 starlette==1.10.0
 sympy==1.14.0
 threadpoolctl==3.8.0
-torch==2.15.0+cpu
+torch==2.15.0+cpu ; sys_platform != "darwin"
+torch==2.15.0 ; sys_platform == "darwin"
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 tzdata==2026.6

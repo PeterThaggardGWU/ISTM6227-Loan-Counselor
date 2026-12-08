@@ -171,6 +171,22 @@ county, the service falls back to the whole state.
 optional `county_code`, `min_applications` (default 100) and `limit`
 (default 50) query parameters.
 
+### Test it on its own
+
+```bash
+python -m pytest        # 20 tests, about 10 seconds; no server, port or orchestrator needed
+```
+
+The tests load the real models and call the app in-process (FastAPI's `TestClient`).
+`tests/test_service.py` checks health, the sample payload, ranking and the fields the
+orchestrator reads, `top_k`, county name versus FIPS, that Model B ignores race, sex and
+age, that a higher DTI never raises the odds, and that bad input gets a 422 or 404
+instead of a crash. `tests/test_income_units.py` checks the dollars-to-thousands fix (B1).
+
+One known issue is recorded as an expected failure (`xfail`): best odds drop slightly as
+income rises past about $90k (99.3% at $90k, 99.1% at $200k for the Montgomery County
+borrower). When the model is fixed, pytest reports it as `XPASS`, and the marker can go.
+
 ---
 
 ## Using it from Claude Desktop (MCP)

@@ -21,6 +21,9 @@ LENDER_MATCH_URL = os.environ.get("LENDER_MATCH_URL", "").strip().rstrip("/")
 # Risk service (risk/main.py). Empty = use the stand-in agent.
 RISK_URL = os.environ.get("RISK_URL", "").strip().rstrip("/")
 
+# Policy service (policy/main.py): cited Selling/Servicing Guide passages. Empty = use the stand-in.
+POLICY_URL = os.environ.get("POLICY_URL", "").strip().rstrip("/")
+
 # Assumptions for the full monthly housing payment, which feeds the back-end DTI that
 # both Lender Match and Risk use. PLACEHOLDERS for the team to set.
 #   interest rate: no default (it goes stale); set it in .env, e.g. the latest PMMS
@@ -45,7 +48,10 @@ def assumptions():
 
 # Loop limits (stopping rules from the design review)
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "6"))        # scenarios per session
+SUGGEST_LEVERS = os.environ.get("SUGGEST_LEVERS", "on").lower() not in ("off", "0", "false")  # scenario fan-out
+MAX_SUGGESTIONS = int(os.environ.get("MAX_SUGGESTIONS", "3"))
 NARRATIVE_MAX_WORDS = int(os.environ.get("NARRATIVE_MAX_WORDS", "250"))  # Critic rule 8, LLM drafts only
+READABILITY_MAX_GRADE = float(os.environ.get("READABILITY_MAX_GRADE", "10"))  # Critic rule 10; the prompt aims for 8
 MAX_REVISIONS = int(os.environ.get("MAX_REVISIONS", "2"))  # Explainer-Critic rounds per report (design §7.6)
 
 # Traffic-light thresholds for "Can you get approved?" (best lender approval odds).
@@ -69,6 +75,8 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "claude-opus-5-5")            # Intake, 
 # The Explainer writes the most text per session; set EXPLAINER_MODEL=claude-haiku-5-5 to keep it cheap.
 EXPLAINER_MODEL = os.environ.get("EXPLAINER_MODEL", "").strip() or LLM_MODEL
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-sonnet-5-5")    # different model reviews the work (D6)
+# The choices a UI offers (cheapest first); any model ID works through the env vars above.
+MODEL_CHOICES = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
 LLM_TIMEOUT_S = _float("LLM_TIMEOUT_S", 60.0)
 
 

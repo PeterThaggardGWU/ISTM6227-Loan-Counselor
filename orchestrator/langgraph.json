@@ -1,7 +1,9 @@
 {
-  "dependencies": ["."],
+  "dependencies": [
+    "."
+  ],
   "graphs": {
-    "navigator": "./navigator/graph.py:graph"
+    "navigator": "./studio_graph.py:graph"
   },
   "env": ".env"
 }

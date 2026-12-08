@@ -8,6 +8,7 @@ steering, a discouraging tone, unexplained jargon.
 from __future__ import annotations
 
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -40,7 +41,13 @@ The rest of the report (headings, traffic-light lines, numbers, lender table, gu
 disclaimer) is fixed by code and reviewed separately: quote and flag only words that appear
 in draft_to_review. Terms the fixed part of the report already explains (such as
 debt-to-income or loan-to-value) don't need explaining again.
-Return an empty list when the draft is fine. Don't invent issues."""
+Not problems: stating the approval signal colour and the estimated approval odds shown in the
+report, framed as an estimate; and calling a suggestion "ranked first" (the ranking puts
+changes the borrower can afford now ahead of ones needing more cash, so another change may
+move a single number more).
+List only what the writer must change: if a sentence is acceptable, leave it out (never
+list an item whose fix is "no change needed"). Return an empty list when the draft is fine.
+Don't invent issues."""
 
 
 def llm_review(report: Report) -> list[str]:
@@ -49,8 +56,17 @@ def llm_review(report: Report) -> list[str]:
                        "citations": [c.model_dump() for c in report.citations]}, indent=1)
     verdict = structured(Verdict, system=SYSTEM, user=user, model=config.CRITIC_MODEL, effort="low")
     # The writer can only change its own paragraphs: drop issues quoting the fixed layout.
+    # And an "issue" whose own fix says nothing needs changing isn't one: the prompt says not to
+    # list those, but a small model sometimes does, and it would reject a good draft.
     draft = _norm(" ".join(report.narrative))
-    return [f"[{i.kind}] \"{i.quote}\": {i.fix}" for i in verdict.issues if _norm(i.quote) in draft]
+    return [f"[{i.kind}] \"{i.quote}\": {i.fix}" for i in verdict.issues
+            if _norm(i.quote) in draft and not NOT_AN_ISSUE.search(i.fix)]
+
+
+NOT_AN_ISSUE = re.compile(
+    r"no change (?:is )?needed|no changes? (?:is |are )?(?:needed|required|necessary)|acceptable as (?:stated|is|written)"
+    r"|(?:is|are) (?:fine|acceptable|correct) as (?:is|written|stated)|keep (?:it|this) as is|leave (?:it|this) as is"
+    r"|nothing to (?:change|fix)|remove nothing", re.I)
 
 
 def _norm(text: str) -> str:

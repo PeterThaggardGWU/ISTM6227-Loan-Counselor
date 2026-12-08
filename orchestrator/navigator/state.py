@@ -2,7 +2,12 @@
 and LangGraph Studio can show it; nodes convert to and from mrn_shared models."""
 from __future__ import annotations
 
-from typing import Any, Optional, TypedDict
+from typing import Annotated, Any, Optional, TypedDict
+
+
+def _collect(old: Optional[list], new: Optional[list]) -> list:
+    """Parallel score_lever branches append; None clears the list."""
+    return [] if new is None else [*(old or []), *new]
 
 
 class NavState(TypedDict, total=False):
@@ -20,10 +25,13 @@ class NavState(TypedDict, total=False):
     lender_match: Optional[dict]       # this round's results (None = not rerun)
     risk: Optional[dict]
     policy: Optional[dict]
+    lever_scenarios: list[dict]        # scenario fan-out: levers to score (suggest/)
+    lever_results: Annotated[list[dict], _collect]   # scored levers, one per parallel branch
     draft: Optional[dict]              # Explainer's current draft report
     critic: Optional[dict]             # {"passed": bool, "fixes": [...]}
     revisions: int
     llm_flags: list[str]               # LLM problems this round (refusals, fallbacks)
+    llm_pending: list[dict]            # Claude usage from before the case file existed (Intake)
     escalation: list[str]              # why a counselor must review this report
     # Human replies
     reply: Optional[dict]              # the borrower's answer after a report

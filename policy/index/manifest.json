@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "built_at": "2026-12-02T23:37:37+00:00",
+  "sources": [
+    {
+      "id": "selling",
+      "name": "Fannie Mae Selling Guide",
+      "file": "Selling-Guide_11-04-26_v3highlight.pdf",
+      "published": "2026-11-04",
+      "sha256": "de84c580ee64818925d557b8eef22b2db2692d6e01cd68a0041ec4e7f40e76d4",
+      "pages": 1199,
+      "topics": 427,
+      "chunks": 2373
+    },
+    {
+      "id": "servicing",
+      "name": "Fannie Mae Servicing Guide",
+      "file": "Servicing Guide_10-14-26 FINAL.pdf",
+      "published": "2026-10-14",
+      "sha256": "0bff981c6267d53a7b1c904c735de37bef9cc1b05d3ca3ecf8a794c04f44eca5",
+      "pages": 775,
+      "topics": 301,
+      "chunks": 1534
+    }
+  ],
+  "chunking": {
+    "target_chars": 1200,
+    "max_chars": 1600,
+    "overlap_max_chars": 300,
+    "unit": "topic (PDF bookmark), split into paragraphs"
+  },
+  "embedding": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "dim": 384,
+    "query_prefix": "Represent this sentence for searching relevant passages: ",
+    "normalized": true,
+    "dtype": "float16"
+  },
+  "chunks": 3907,
+  "extra": {}
+}

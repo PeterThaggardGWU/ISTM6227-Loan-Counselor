@@ -75,3 +75,20 @@ def test_profile_draft_has_no_protected_trait_fields():                 # E-I9
     banned = {"race", "ethnicity", "sex", "gender", "age", "marital_status", "religion",
               "national_origin", "disability", "familial_status"}
     assert not banned & set(extractor.ProfileDraft.model_fields)
+
+
+def test_debts_never_given_are_asked_for(session):
+    p = copy.deepcopy(TOWNHOUSE_MONTGOMERY_PUD)
+    del p["finances"]["monthly_debts"]
+    s = session(p)
+    assert "finances.monthly_debts" in [q["field"] for q in s.pause["questions"]]
+    s.resume({"finances": {"monthly_debts": [{"name": "car loan", "monthly_payment": 776}]}})
+    assert s.pause["type"] == "report"
+
+
+def test_saying_no_debts_in_words_ends_the_question(session, monkeypatch):
+    p = copy.deepcopy(TOWNHOUSE_MONTGOMERY_PUD)
+    del p["finances"]["monthly_debts"]
+    monkeypatch.setattr("navigator.intake.node.extract_profile", lambda text, raw, asked: {})
+    s = session(p).resume("I don't have any debts")
+    assert s.pause["type"] == "report" and s.scenarios[0]["profile"]["finances"]["monthly_debts"] == []

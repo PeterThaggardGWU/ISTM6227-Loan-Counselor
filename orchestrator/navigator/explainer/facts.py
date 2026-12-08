@@ -94,6 +94,7 @@ def build_facts(scen: Scenario, parent: Optional[Scenario],
         "monthly_debts_total": money(d.monthly_debt_payments),
         "savings": money(f.savings),
         "cash_after_down_payment": money(d.cash_after_down_payment),
+        **({"save_first": money(scen.suggestion.short_by)} if scen.suggestion and scen.suggestion.short_by else {}),
         "county": p.target_county_name or p.target_county_fips or p.target_state,
         "property_type": p.property_type.value.replace("_", " "),
         "loan_type": p.loan_type,
@@ -102,6 +103,10 @@ def build_facts(scen: Scenario, parent: Optional[Scenario],
         "approval_yellow_threshold": odds(config.APPROVAL_YELLOW),
         "dti_sustainability_limit": "50%",
     }
+    # Why a signal is not assessed, capped or a stand-in (the writer must give the reason, rule 5).
+    for name, sig in (("approval", approval), ("sustainability", sustain)):
+        for i, note in enumerate(sig.notes, 1):
+            facts[f"{name}_note_{i}"] = note
     for i, debt in enumerate(f.monthly_debts, 1):
         facts[f"debt_{i}"] = f"{debt.name}: {money(debt.monthly_payment)} a month"
     if b.credit_score is not None:
@@ -181,11 +186,21 @@ def payment_facts(scen: Scenario) -> dict[str, str]:
     return out
 
 
+def suggestion_facts(scen: Scenario, suggestions: list[Scenario]) -> dict[str, str]:
+    """suggestion_N: what each tried lever changed, best first (suggest/). Empty for other scenarios."""
+    return {f"suggestion_{s.id}": s.suggestion.summary
+            for s in suggestions if s.parent_id == scen.id and s.suggestion}
+
+
 def what_if_ideas(scen: Scenario) -> list[str]:
     """Concrete, checkable what-ifs the borrower could try; the writer picks from these."""
     p, d, f = scen.profile.purchase, scen.derived, scen.profile.finances
     ideas = []
-    if d.ltv_pct > 80:
+    if d.ltv_pct > 80 and p.loan_type == "fha":
+        # FHA mortgage insurance comes with the program; 20% down doesn't remove it.
+        ideas.append("A larger down payment, which lowers the loan and the monthly payment "
+                     "(on an FHA loan, mortgage insurance stays even at 20% down)")
+    elif d.ltv_pct > 80:
         ideas.append("A down payment of 20% or more, which removes mortgage insurance")
     if f.monthly_debts:
         biggest = max(f.monthly_debts, key=lambda x: x.monthly_payment)

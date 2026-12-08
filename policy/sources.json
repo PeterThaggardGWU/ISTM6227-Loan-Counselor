@@ -1,0 +1,19 @@
+{
+  "_comment": "Documents build_index.py indexes. To add one: drop the file in sources/, add an entry, rebuild. 'kind' picks the extractor (policyrag/extract.py); 'fannie_guide_pdf' reads topics from the PDF's bookmarks.",
+  "sources": [
+    {
+      "id": "selling",
+      "name": "Fannie Mae Selling Guide",
+      "file": "sources/Selling-Guide_11-04-26_v3highlight.pdf",
+      "kind": "fannie_guide_pdf",
+      "published": "2026-11-04"
+    },
+    {
+      "id": "servicing",
+      "name": "Fannie Mae Servicing Guide",
+      "file": "sources/Servicing Guide_10-14-26 FINAL.pdf",
+      "kind": "fannie_guide_pdf",
+      "published": "2026-10-14"
+    }
+  ]
+}

@@ -52,6 +52,10 @@ def consistency_problems(profile: BorrowerProfile, raw: dict) -> list[dict]:
     if config.SERVICE_AREA_ENFORCED and p.target_county_fips and p.target_county_fips not in config.DC_METRO_FIPS:
         problems.append({"field": "purchase.target_county_fips", "kind": "out_of_area",
                          "problem": "outside the DC metro service area"})
+    if "monthly_debts" not in (raw.get("finances") or {}):
+        # Never assume "no debts": they drive debt-to-income. An answer of "none" sets [].
+        problems.append({"field": "finances.monthly_debts", "kind": "missing",
+                         "problem": "monthly debts not given"})
     if p.target_county_fips is None and p.target_county_name is None:
         problems.append({"field": "purchase.target_county_name", "kind": "missing",
                          "problem": "target county missing"})

@@ -15,6 +15,10 @@ def load_case(state) -> CaseFile:
 
 
 def current(state) -> Scenario:
+    """The scenario a specialist should work on: the one in a Send payload (scenario
+    fan-out, suggest/node.py), else the case's current scenario."""
+    if state.get("scenario"):
+        return Scenario.model_validate(state["scenario"])
     return load_case(state).current()
 
 

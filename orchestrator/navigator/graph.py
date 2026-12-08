@@ -2,6 +2,7 @@
 
     START → intake ⟲ (questions)                         intake/
           → [lender_match ∥ risk ∥ policy]                agents/ (Peter), wrapped by core/specialists
+          → suggest_levers → [score_lever ∥ …] → rank_levers   suggest/ (baseline only: scenario fan-out)
           → explainer ⇄ critic   (≤ MAX_REVISIONS)        explainer/, critic/
           → publish_report → counselor_review?            human/ (escalation rules: core/escalation)
           → await_borrower → apply_what_if → [affected specialists] → …   (core/routing)
@@ -22,6 +23,7 @@ from .agents.risk import risk
 from .core.case import load_case
 from .core.routing import AGENTS
 from .core.specialists import guarded
+from .llm.usage import metered
 from .core.stopping import max_rounds_reached
 from .critic.node import critic
 from .explainer.node import explainer
@@ -30,6 +32,7 @@ from .human.counselor import counselor_review, counselor_signoff
 from .intake.node import intake
 from .state import NavState
 from .stop.node import action_plan
+from .suggest.node import SCORED_AGENTS, make_score_lever, rank_levers, route_levers, suggest_levers
 
 SPECIALISTS = {"lender_match": lender_match, "risk": risk, "policy": policy}
 
@@ -82,24 +85,35 @@ def route_after_signoff(state) -> str:
     return END if state.get("counselor_done") else "counselor_signoff"
 
 
+# Nodes that may call Claude; their token usage goes on the case file (llm/usage.py).
+LLM_NODES = {"explainer", "critic", "apply_what_if", "action_plan"}
+
+
 def build_graph(checkpointer=None, specialists: dict | None = None):
     """specialists: override Peter's agents (tests use this to simulate failures)."""
     fns = {**SPECIALISTS, **(specialists or {})}
     g = StateGraph(NavState)
-    g.add_node("intake", intake)
+    g.add_node("intake", metered("intake", intake))
+    nodes = {name: guarded(name, fns[name]) for name in AGENTS}
     for name in AGENTS:
-        g.add_node(name, guarded(name, fns[name]))
+        g.add_node(name, nodes[name])
+    g.add_node("suggest_levers", suggest_levers)
+    g.add_node("score_lever", make_score_lever({n: nodes[n] for n in SCORED_AGENTS}))
+    g.add_node("rank_levers", rank_levers)
     for name, fn in [("explainer", explainer), ("critic", critic), ("publish_report", publish_report),
                      ("counselor_review", counselor_review), ("await_borrower", await_borrower),
                      ("apply_what_if", apply_what_if), ("action_plan", action_plan),
                      ("counselor_signoff", counselor_signoff)]:
-        g.add_node(name, fn)
+        g.add_node(name, metered(name, fn) if name in LLM_NODES else fn)
 
     targets = [*AGENTS, "explainer"]
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", route_after_intake, [*targets, "intake"])
     for agent in AGENTS:
-        g.add_edge(agent, "explainer")                  # join: explainer runs once all finish
+        g.add_edge(agent, "suggest_levers")             # join: runs once all finish
+    g.add_conditional_edges("suggest_levers", route_levers, ["score_lever", "explainer"])
+    g.add_edge("score_lever", "rank_levers")            # join: runs once every lever is scored
+    g.add_edge("rank_levers", "explainer")
     g.add_edge("explainer", "critic")
     g.add_conditional_edges("critic", route_after_critic, ["explainer", "publish_report"])
     g.add_conditional_edges("publish_report", route_after_publish,
