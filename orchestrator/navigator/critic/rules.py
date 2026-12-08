@@ -10,6 +10,7 @@
 5. The signal lines match the report's signals
 6. No protected-trait words
 7. No steering language toward or away from a lender or neighborhood
+8. An LLM narrative stays short (NARRATIVE_MAX_WORDS): the numbers section already lists the figures
 
 check_text() runs rules 1, 6 and 7 on any text (the action plan uses it too).
 """
@@ -19,6 +20,7 @@ import re
 
 from mrn_shared import Citation, Report
 
+from .. import config
 from ..explainer.template import DISCLAIMER, signal_label
 
 DECISION = re.compile(
@@ -100,4 +102,9 @@ def review(report: Report, policy_citations: list[Citation]) -> list[str]:
                           ("Can you sustain the payments?", report.sustainability_signal)):
         if f"**{question}** {signal_label(sig)}" not in text:
             fixes.append(f"The '{question}' line must show {signal_label(sig)}.")
+
+    words = len(" ".join(report.narrative).split())                               # rule 8
+    if report.writer == "llm" and words > config.NARRATIVE_MAX_WORDS:
+        fixes.append(f"The explanation is {words} words; keep it under {config.NARRATIVE_MAX_WORDS}. "
+                     "Don't restate the numbers section or the payment parts: explain what they mean.")
     return fixes

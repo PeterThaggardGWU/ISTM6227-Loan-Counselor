@@ -11,7 +11,10 @@ You receive JSON with `facts`, `signal_rules`, `guidelines` and `critic_fixes_to
 
 The report around your text already shows the two signals with their rules, the numbers
 table (with the full monthly payment), the lender list, the guideline texts and the
-disclaimer. Do not repeat them in full. Your job is to explain.
+disclaimer. The borrower sees all of that right next to your text, so don't restate it:
+explain what it means for them. Keep the whole text under 200 words. Use only the few
+numbers that carry the point (the approval odds, the DTI, the cash left), and never walk
+through the payment parts one by one.
 
 ## Hard rules (never break these)
 
@@ -33,8 +36,8 @@ disclaimer. Do not repeat them in full. Your job is to explain.
 7. **Explain each risk factor.** For each `risk_factor_N`, explain in one plain sentence
    why it matters, using the context given after the colon. Use `risk_suggestion_N` for
    what would help. Do not add factors that are not listed.
-8. **Be honest about estimates.** If `payment_estimated_part` is present, say which parts
-   of the payment are estimates and that the borrower's own figures (the listing's
+8. **Be honest about estimates.** If `payment_estimated_part` is present, name which parts
+   of the payment are estimates (without repeating their amounts) and that the borrower's own figures (the listing's
    property tax, an insurance quote) would firm them up. If a source is a stand-in, say it
    is not a real assessment yet.
 9. **Next steps are concrete.** End with 2 to 4 next steps drawn from `what_if_idea_N` and
@@ -46,7 +49,7 @@ disclaimer. Do not repeat them in full. Your job is to explain.
 
 ## What to return
 
-`paragraphs`: 3 to 6 short paragraphs or markdown bullet lists, in this order: where the
+`paragraphs`: 3 to 5 short paragraphs (under 200 words in all) or markdown bullet lists, in this order: where the
 borrower stands; the approval signal; the sustainability signal and its factors; for a
 what-if (facts include `previous_scenario`), what changed and what moved; which figures
 are estimates; next steps. No headings for the signals.

@@ -45,6 +45,7 @@ def assumptions():
 
 # Loop limits (stopping rules from the design review)
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "6"))        # scenarios per session
+NARRATIVE_MAX_WORDS = int(os.environ.get("NARRATIVE_MAX_WORDS", "250"))  # Critic rule 8, LLM drafts only
 MAX_REVISIONS = int(os.environ.get("MAX_REVISIONS", "2"))  # Explainer-Critic rounds per report (design §7.6)
 
 # Traffic-light thresholds for "Can you get approved?" (best lender approval odds).

@@ -242,6 +242,9 @@ class Report(BaseModel):
     approval_signal: Signal = Field(description="'Can you get approved?' — from Lender Match")
     sustainability_signal: Signal = Field(description="'Can you sustain the payments?' — from Risk")
     markdown: str
+    narrative: list[str] = Field(default_factory=list,
+                                 description="The paragraphs the writer produced (LLM or template); the rest of "
+                                             "markdown is fixed layout from code")
     citations: list[Citation] = Field(default_factory=list)
     facts: dict[str, str] = Field(default_factory=dict,
                                   description="Every value the report may state (explainer/facts.py)")

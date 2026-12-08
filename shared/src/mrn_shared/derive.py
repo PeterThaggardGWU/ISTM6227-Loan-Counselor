@@ -3,7 +3,7 @@
 Each part of the housing payment uses the best source available:
   property tax   the listing's figure > county average (ACS) > state average > fallback rate
   insurance      the borrower's quote > estimate (house or condo rate)
-  mortgage ins.  none at LTV <= 80 > flat override if set > rate-card estimate from LTV and credit score
+  mortgage ins.  none at LTV <= 80 > flat override if set > estimate from the rate card for LTV and credit score
 """
 from __future__ import annotations
 
