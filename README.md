@@ -69,7 +69,8 @@ macOS/Linux bash) does steps 1 and 4's setup for all four components: it creates
 venv with the right Python, installs its requirements, downloads Policy's embedding model
 and creates `orchestrator/.env` from `.env.example` (the team's settings), then asks for
 your Claude API key (Enter alone skips it; Claude then stays off). It's safe to run again after a pull;
-`bash install-venvs.sh --help` lists the options. The manual steps follow.
+`bash install-venvs.sh --help` lists the options. Then `bash start-all.sh` starts Lender Match,
+Risk, Policy and the chat app together (Ctrl+C stops them). The manual steps follow.
 
 ### 1. Clone and set up the Orchestrator
 

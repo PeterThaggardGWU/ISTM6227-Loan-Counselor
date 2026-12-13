@@ -13,6 +13,8 @@ istm-6227-key
 *.egg-info/
 build/
 .pytest_cache/
+# Service logs (written by start-all.sh)
+*.log
 
 # ── lender_match/data/ ────────────────────────────────────────────────────────
 # Ignore everything in lender_match/data/ (raw HMDA LAR files are 4-10 GB each
