@@ -15,6 +15,7 @@ python-dotenv
 pytest
 streamlit                     # demo UI: app/streamlit_app.py
 langgraph-checkpoint-sqlite   # keeps UI sessions across restarts (D11)
+truststore                    # Python trusts the OS certificate store (antivirus/proxy TLS scanning)
 
 -e ../shared                  # mrn_shared: the case-file schema
 -e .                          # this package (navigator)

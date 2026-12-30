@@ -29,6 +29,7 @@ from contextvars import ContextVar
 from typing import Optional, TypeVar
 
 import anthropic
+import truststore
 from pydantic import BaseModel, ValidationError
 
 from .. import config
@@ -37,6 +38,11 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+# Verify HTTPS against the operating system's certificate store instead of certifi's bundle, so
+# Claude calls work behind antivirus or corporate proxies that re-sign TLS traffic (e.g. Norton
+# Web/Mail Shield), whose root certificate only the OS trusts. No effect on other machines.
+truststore.inject_into_ssl()
 
 
 class LLMUnavailable(Exception):
