@@ -4,14 +4,14 @@
     {
       "id": "selling",
       "name": "Fannie Mae Selling Guide",
-      "file": "sources/Selling-Guide_11-04-26_v3highlight.pdf",
+      "file": "sources/Selling-Guide_12-09-26-Highlight.pdf",
       "kind": "fannie_guide_pdf",
       "published": "2026-11-04"
     },
     {
       "id": "servicing",
       "name": "Fannie Mae Servicing Guide",
-      "file": "sources/Servicing Guide_10-14-26 FINAL.pdf",
+      "file": "sources/Servicing Guide_12-16-26 FINAL.pdf",
       "kind": "fannie_guide_pdf",
       "published": "2026-10-14"
     }
